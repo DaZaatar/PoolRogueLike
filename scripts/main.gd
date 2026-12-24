@@ -164,7 +164,7 @@ func play_table(d: Dictionary) -> void:
 	if d.boss != "" and Run.tries == 0:
 		var talk := Story.meeting(d.boss)
 		go(func():
-			Sfx.music("scratch" if d.boss == "scratch" else "boss")
+			Sfx.music(d.boss)
 			return TalkScreen.new(self, d.boss, talk, "Play", _sit_down.bind(d)))
 	else:
 		_sit_down(d)
@@ -241,7 +241,7 @@ func ending(won: bool, by := "") -> void:
 	Run.active = false
 	Save.write()
 	go(func():
-		Sfx.music("bar")
+		Sfx.music("out" if won else "bar")
 		return EndScreen.new(self, won, by))
 
 

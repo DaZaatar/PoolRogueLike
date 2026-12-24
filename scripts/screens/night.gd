@@ -11,6 +11,7 @@ func _init(m: Node) -> void:
 
 func _ready() -> void:
 	Ui.full(self)
+	Sfx.tune(ceili(Story.remembered() / 3.0))
 	Ui.sheet(self)
 	var h := Ui.script("The night you died", 100)
 	add_child(h)
@@ -66,6 +67,10 @@ func _ready() -> void:
 	var f := Ui.label(foot, 28, Data.INK, "barlow700")
 	add_child(f)
 	f.position = Vector2(230, 1016)
+
+
+func _exit_tree() -> void:
+	Sfx.hush()
 
 
 class Blot extends Control:

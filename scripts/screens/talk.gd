@@ -2,8 +2,6 @@ class_name TalkScreen
 extends Control
 ## A conversation: one figure, a few lines, sometimes a question.
 
-const VOICE := {"shark": 0.8, "widow": 1.25, "drunk": 0.65, "banker": 1.05, "butcher": 0.55, "scratch": 0.45}
-
 var main: Node
 var who: String
 var lines: Array
@@ -86,11 +84,11 @@ func _process(delta: float) -> void:
 	_t += delta
 	var face := ""
 	if typing:
-		var before := int(shown / 4.0)
+		var before := int(shown / 5.0)
 		shown += delta * (150.0 if Save.s.fast else 48.0)
 		cur.visible_characters = int(shown)
-		if int(shown / 4.0) != before:
-			Sfx.play("tick", -20, float(VOICE[who]) * randf_range(0.94, 1.06))
+		if int(shown / 5.0) != before:
+			Sfx.play("voice_" + who, -15, Sfx.step(randi_range(-2, 4)), true)
 		face = "talk" if fmod(_t, 0.24) < 0.12 else ""
 		if shown >= cur.get_total_character_count():
 			_finish_line()
@@ -100,6 +98,10 @@ func _process(delta: float) -> void:
 	if _blink < 0.0:
 		_blink = randf_range(1.8, 5.0)
 	fig.texture = frames[face]
+
+
+func _exit_tree() -> void:
+	Sfx.hush()
 
 
 func _finish_line() -> void:
@@ -173,5 +175,5 @@ func _remember() -> void:
 		said.remove_child(old)
 		old.queue_free()
 	said.add_child(p)
-	Sfx.play("toll", -10, 1.5)
+	Sfx.tune(ceili(Story.remembered() / 3.0))     # the more you remember, the more of the tune comes back
 	Ui.pop(p)

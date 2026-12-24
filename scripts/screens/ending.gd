@@ -14,7 +14,8 @@ func _init(m: Node, w: bool, killer := "") -> void:
 
 func _ready() -> void:
 	Ui.full(self)
-	Sfx.play("win" if won else "lose")
+	if not won:
+		Sfx.play("lose", 0, 1.0, true)
 	if won:
 		_story()
 	else:

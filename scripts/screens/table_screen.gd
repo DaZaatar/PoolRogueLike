@@ -71,12 +71,8 @@ func _ready() -> void:
 	_build_hud()
 	_refresh_all()
 	Run.changed.connect(_refresh_side)
-	if rules.boss == "scratch":
-		Sfx.music("scratch")
-	elif rules.boss != "":
-		Sfx.music("boss")
-	else:
-		Sfx.music("table")
+	Sfx.music(rules.boss if rules.boss != "" else "table%d" % Run.act())
+	Sfx.heat(false)
 	_intro()
 
 
@@ -446,6 +442,7 @@ func _popup(t: String, p: Vector2, col: Color, fs := 38) -> void:
 # --- Input -----------------------------------------------------------------------------------
 
 func _to_aim() -> void:
+	Sfx.play("chalk", -16)
 	fs_key = ""
 	probe_key = ""
 	power = 0
@@ -794,6 +791,7 @@ func _roll(delta: float) -> void:
 		return
 	var k := 1.0
 	_roll_time += delta
+	Sfx.roll(rules.sim.max_speed() / 30.0)
 	if slowmo > 0.0:
 		slowmo -= delta
 		k = 0.22
@@ -820,6 +818,7 @@ func _events() -> void:
 				if n <= 3 and v > 0.7:
 					Sfx.play("clack", clampf(linear_to_db(v / 26.0), -26, 1))
 				if v > 28:
+					Sfx.play("crack", clampf(linear_to_db(v / 45.0), -9, 0))
 					view.burst(e.p, Data.PAPER, 8, 5, 0.6, 0.35)
 					view.shake = maxf(view.shake, 0.25)
 			"rail", "gate", "pillar":
@@ -867,7 +866,7 @@ func _events() -> void:
 				elif b.num == 8:
 					slowmo = 0.7
 					view.shake = 0.6
-					Sfx.play("toll" if not rules.live() else "eight", -2)
+					Sfx.play("toll" if not rules.live() else "eight", -2, 1.0, true)
 					view.burst(e.p, Data.INK, 60, 11, 1.6, 1.0)
 				else:
 					view.burst(e.p, Data.RED, 26, 8)
@@ -919,11 +918,11 @@ func _resolve() -> void:
 	match r.eight:
 		"golden":
 			_banner("8 on the break! +$8", Data.GREEN, 1.2)
-			Sfx.play("win", -4)
+			Sfx.play("win", -4, 1.0, true)
 			await _wait(1.6)
 		"early":
 			_banner("TOO SOON", Data.RED, 1.1)
-			Sfx.play("toll")
+			Sfx.play("toll", 0, 1.0, true)
 			view.shake = 1.0
 			_popup("The 8 wasn't awake yet. -1 soul.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
 			await _wait(1.9)
@@ -934,7 +933,8 @@ func _resolve() -> void:
 	_refresh_all()
 	if not r.was_live and rules.live() and rules.phase == TableRules.Phase.AIM:
 		view.sync()
-		Sfx.play("eight")
+		Sfx.play("eight", 0, 1, true)
+		Sfx.heat(true)
 		view.shockwave(rules.sim.eight().pos, 4.0, Data.PAPER)
 		_banner("The 8 wakes", Data.INK, 1.0)
 		await _wait(1.5)
@@ -957,7 +957,7 @@ func _resolve() -> void:
 				Sfx.play("chop", -14, 1.6)
 			_to_aim()
 		TableRules.Phase.WON:
-			Sfx.play("win")
+			Sfx.play("win", 0, 1.0, true)
 			view.set_awake(false)
 			for i in 6:
 				view.burst(rules.sim.pockets[i], [Data.RED, Data.PAPER, Data.INK][i % 3], 50, 13, 1.4, 1.2)
@@ -965,13 +965,13 @@ func _resolve() -> void:
 			await _wait(2.2)
 			finished.emit(rules.phase)
 		TableRules.Phase.ESCAPED:
-			Sfx.play("toll")
+			Sfx.play("toll", 0, 1.0, true)
 			_banner("THE 8 GOT AWAY", Data.RED, 1.8)
 			_popup("The debt is paid, but he keeps a soul and the change.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
 			await _wait(2.6)
 			finished.emit(rules.phase)
 		TableRules.Phase.LOST:
-			Sfx.play("lose")
+			Sfx.play("lose", 0, 1.0, true)
 			_taunt("bad")
 			_banner("OUT OF STROKES" if Run.souls > 0 or rules.strokes <= 0 else "NO SOULS LEFT", Data.RED, 1.8)
 			await _wait(2.6)
@@ -989,7 +989,7 @@ func _play_beats(r: Dictionary) -> void:
 		var p := TableView.CENTER
 		if b.has("pos"):
 			p = view.to_screen(b.pos)
-		var pitch := 1.0 + minf(i, 16) * 0.055
+		var pitch := Sfx.step(mini(i, 10))
 		if b.has("charm"):
 			for c in charm_nodes:
 				if c[0] == b.charm and is_instance_valid(c[1]):
@@ -998,16 +998,16 @@ func _play_beats(r: Dictionary) -> void:
 		var col := Data.CARD
 		if b.has("pts"):
 			pts += b.pts
-			Sfx.play("tick", -5, pitch)
+			Sfx.play("tick", -5, pitch, true)
 		elif b.has("mult"):
 			mult += b.mult
 			col = Data.RED
-			Sfx.play("mult", -5, pitch)
+			Sfx.play("mult", -5, Sfx.step(mini(i, 10) - 3), true)
 		elif b.has("x"):
 			mult *= b.x
 			col = Data.INK
 			view.shake = maxf(view.shake, 0.4)
-			Sfx.play("xmult", -3, 0.9 + i * 0.03)
+			Sfx.play("xmult", -3, 1.0, true)
 		elif b.has("cash"):
 			col = Data.GREEN
 			Sfx.play("coin", -4)
@@ -1021,7 +1021,7 @@ func _play_beats(r: Dictionary) -> void:
 	await _wait(0.12)
 	var big: bool = r.gained >= rules.debt * 0.4
 	_popup("+" + _n(r.gained), TableView.CENTER, Data.RED, 170 if big else 110)
-	Sfx.play("slam", 0 if big else -5)
+	Sfx.play("slam", 0 if big else -5, 1.0, true)
 	view.shake = maxf(view.shake, 1.0 if big else 0.35)
 	var tw := create_tween()
 	tw.tween_method(func(v: float):

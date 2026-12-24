@@ -60,14 +60,16 @@ godot --headless --path . -s tools/bot.gd -- runs=40 err=0.004 cue=house   # bal
 godot --headless --path . -s tools/e2e.gd -- runs=5                        # full runs through the real UI
 godot --headless --path . -s tools/sim_test.gd                             # curve, jump and preview physics
 godot --headless --path . -s tools/story_test.gd                           # boss memory, reveals, text fits
+godot --path . -s tools/audio_test.gd                                      # every sound exists; layers, whistle and loops behave
 godot --path . -s tools/input_test.gd                                      # real mouse and keyboard events
 godot --path . -s tools/tour.gd -- /some/dir                               # screenshot every screen
 ```
 
-Art and audio are generated: `tools/make_woodcuts.py` (characters and endings, cut as SVG), `make_print.py` (ball numerals, print texture, app icon) and `make_audio.py`.
+Art and audio are generated: `tools/make_woodcuts.py` (characters and endings, cut as SVG), `make_print.py` (ball numerals, print texture, app icon), `make_audio.py` (physical sounds, synthesised) and `make_music.py` (the score, played on the FluidR3 soundfont; needs `apt install fluidsynth fluid-soundfont-gm`).
 
 ## Credits
 
 - Icons from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and contributors, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), recoloured.
+- Instruments: FluidR3 GM soundfont by Frank Wen and contributors (MIT).
 - Fonts: League Gothic and Barlow Condensed (SIL Open Font License), Yellowtail (Apache 2.0). Licences are in `assets/fonts`.
 - Made with [Godot Engine](https://godotengine.org/license) (MIT).
