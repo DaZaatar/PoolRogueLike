@@ -15,7 +15,8 @@ const RARITY := {
 	3: {"name": "Rare", "color": RED, "weight": 10},
 }
 
-const DEBTS := [80, 130, 210, 320, 480, 750, 1050, 1500, 2300]
+## Set so the 8 wakes after about 5 balls: one lucky shot should not clear an early table.
+const DEBTS := [180, 280, 410, 570, 780, 1050, 1350, 1800, 2600]
 const CIRCLES := ["Limbo", "Lust", "Gluttony", "Greed", "Wrath", "Heresy", "Violence", "Fraud", "Treachery"]
 const ACTS := ["The Upstairs Room", "The Velvet Basement", "The Bottom"]
 

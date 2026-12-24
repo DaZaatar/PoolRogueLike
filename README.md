@@ -61,6 +61,7 @@ godot --headless --path . -s tools/e2e.gd -- runs=5                        # ful
 godot --headless --path . -s tools/sim_test.gd                             # curve, jump and preview physics
 godot --headless --path . -s tools/story_test.gd                           # boss memory, reveals, text fits
 godot --path . -s tools/audio_test.gd                                      # every sound exists; layers, whistle and loops behave
+godot --path . -s tools/charm_test.gd                                      # moving and selling charms
 godot --path . -s tools/input_test.gd                                      # real mouse and keyboard events
 godot --path . -s tools/tour.gd -- /some/dir                               # screenshot every screen
 ```

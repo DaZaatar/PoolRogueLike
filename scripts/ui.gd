@@ -284,6 +284,8 @@ static func _show_tip(c: Control, t: Array) -> void:
 	p.position = Vector2(maxf(8, x), clampf(r.get_center().y - p.size.y / 2, 8, vs.y - p.size.y - 8))
 	if r.position.y > vs.y * 0.8:     # bottom strip: sit above it, not over the neighbours
 		p.position = Vector2(clampf(r.get_center().x - p.size.x / 2, 8, vs.x - p.size.x - 8), 878 - p.size.y)
+	elif r.end.y < 100:               # top strip: hang below it
+		p.position = Vector2(clampf(r.get_center().x - p.size.x / 2, 8, vs.x - p.size.x - 8), 100)
 	p.modulate.a = 1
 
 

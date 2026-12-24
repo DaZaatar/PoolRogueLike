@@ -89,7 +89,7 @@ func _ready() -> void:
 
 func _take_charm(id: String) -> void:
 	if not Run.add_charm(id):
-		_full("Your pockets are full. Right-click a charm above to sell it.")
+		_full("Your pockets are full. Click a charm above to sell it.")
 		return
 	Sfx.play("buy")
 	main.after_reward()

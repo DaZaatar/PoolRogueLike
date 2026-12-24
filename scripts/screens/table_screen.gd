@@ -45,7 +45,7 @@ var banner: PanelContainer
 var l_banner: Label
 var matches: MatchRow
 var souls: HBoxContainer
-var charm_box: Control
+var charm_box: CharmRow
 var hex_box: Control
 var spin_w: SpinWidget
 var angle_w: AngleWidget
@@ -53,7 +53,6 @@ var figure: TextureRect
 var bubble: PanelContainer
 var bubble_text: RichTextLabel
 var bubble_tw: Tween
-var charm_nodes := []
 var popups: Control
 
 
@@ -161,7 +160,7 @@ func _build_hud() -> void:
 	matches = MatchRow.new()
 	_put(matches, 356, HUD_Y)
 	Ui.tip(matches, func(): return ["Strokes", "The break is free. Pot two or more in one shot and you get the stroke back.", Data.RED])
-	charm_box = Control.new()
+	charm_box = CharmRow.new(Vector2(96, 176), 10, true, false)
 	_put(charm_box, 600, HUD_Y)
 	hex_box = Control.new()
 	_put(hex_box, 1246, HUD_Y)
@@ -270,21 +269,7 @@ func _refresh_side() -> void:
 		c.queue_free()
 	for i in maxi(Run.souls, 0):
 		souls.add_child(Candle.new())
-	for c in charm_box.get_children():
-		c.queue_free()
-	charm_nodes.clear()
-	for i in Run.MAX_CHARMS:
-		if i < Run.charms.size():
-			var e := Run.charms[i]
-			var m := Matchbox.new(e.id)
-			Ui.tip(m, func(): return Ui.charm_tip(e.id, e))
-			charm_box.add_child(m)
-			m.position = Vector2(i * 106, 0)
-			charm_nodes.append([e.id, m])
-		else:
-			var sl := EmptySlot.new(Vector2(96, 176))
-			charm_box.add_child(sl)
-			sl.position = Vector2(i * 106, 0)
+	charm_box.refresh()
 	for c in hex_box.get_children():
 		c.queue_free()
 	for i in Run.MAX_HEXES:
@@ -991,7 +976,7 @@ func _play_beats(r: Dictionary) -> void:
 			p = view.to_screen(b.pos)
 		var pitch := Sfx.step(mini(i, 10))
 		if b.has("charm"):
-			for c in charm_nodes:
+			for c in charm_box.nodes:
 				if c[0] == b.charm and is_instance_valid(c[1]):
 					Ui.punch(c[1], 1.25)
 					p = Vector2(c[1].global_position.x - global_position.x + 48, 800)

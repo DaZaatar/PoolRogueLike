@@ -128,6 +128,12 @@ func sell_charm(i: int) -> void:
 	changed.emit()
 
 
+## Order matters: Cracked Mirror copies whatever is on its left.
+func move_charm(from: int, to: int) -> void:
+	charms.insert(to, charms.pop_at(from))
+	changed.emit()
+
+
 func roll_charm(rarity := 0, exclude: Array = []) -> String:
 	var owned := charms.map(func(c): return c.id)
 	for attempt in 40:

@@ -15,8 +15,8 @@ var boss := ""
 var debt := 100
 var base_debt := 100
 var score := 0
-var strokes := 9
-var max_strokes := 9
+var strokes := 12
+var max_strokes := 12
 var heat := 0
 var organ := 0
 var breaking := true
@@ -42,7 +42,7 @@ func setup(d: Dictionary) -> void:
 	rng = Run.rng
 	base_debt = Run.door_debt(d)
 	debt = base_debt
-	strokes = 10 + int(Data.CUES[Run.cue].strokes) + 2 * Run.count("wind") + Run.bonus_strokes
+	strokes = 12 + int(Data.CUES[Run.cue].strokes) + 2 * Run.count("wind") + Run.bonus_strokes
 	if boss != "":
 		strokes += 1
 	if d.mod == "short":

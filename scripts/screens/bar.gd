@@ -142,7 +142,7 @@ func _buy(i: int) -> void:
 	match s.type:
 		"charm":
 			if not Run.can_add_charm():
-				Toast.show_on(self, "Your pockets are full. Right-click a charm above to sell it.")
+				Toast.show_on(self, "Your pockets are full. Click a charm above to sell it.")
 				return
 			s.sold = true
 			Run.pay(p)

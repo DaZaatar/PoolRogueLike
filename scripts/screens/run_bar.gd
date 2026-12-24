@@ -4,6 +4,7 @@ extends Control
 
 var main: Node
 var row: HBoxContainer
+var charms := CharmRow.new(Vector2(66, 72), 7, false, true)
 
 
 func _init(m: Node) -> void:
@@ -19,6 +20,7 @@ func _ready() -> void:
 	row.position = Vector2(24, 0)
 	row.size = Vector2(1872, 90)
 	add_child(row)
+	charms.host = get_parent()
 	refresh()
 	Run.changed.connect(refresh)
 
@@ -30,23 +32,14 @@ func _mid(c: Control) -> void:
 
 func refresh() -> void:
 	for c in row.get_children():
-		c.queue_free()
+		row.remove_child(c)
+		if c != charms:
+			c.queue_free()
 	for i in Run.souls:
 		_mid(TableScreen.Candle.new())
 	_mid(Ui.poster(" $%d  " % Run.cash, 58, Data.RED))
-	for e in Run.charms:
-		var t := Matchbox.new(e.id, Vector2(66, 72), false)
-		t.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-		Ui.tip(t, func(): return Ui.charm_tip(e.id, e, "Right-click to sell for $%d" % Run.sell_price(e.id)))
-		t.gui_input.connect(func(ev: InputEvent):
-			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT:
-				var i := Run.charms.find(e)
-				if i >= 0:
-					Sfx.play("coin", -3)
-					Run.sell_charm(i))
-		_mid(t)
-	for i in Run.MAX_CHARMS - Run.charms.size():
-		_mid(TableScreen.EmptySlot.new(Vector2(66, 72)))
+	_mid(charms)
+	charms.refresh()
 	var gap := Control.new()
 	gap.custom_minimum_size.x = 10
 	row.add_child(gap)
