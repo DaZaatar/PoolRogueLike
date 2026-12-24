@@ -41,7 +41,7 @@ func _ready() -> void:
 	if Run.has_save():
 		items.append(["Continue", main.resume_run])
 	items.append(["New run", main.choose_cue])
-	if not Save.s.bosses.is_empty():
+	if Save.s.bosses.values().any(func(r): return r.met > 0):
 		items.append(["That night", main.night])
 	items.append_array([["How to play", main.show_help], ["Settings", main.show_pause], ["Quit", func(): get_tree().quit()]])
 	var g := GridContainer.new()

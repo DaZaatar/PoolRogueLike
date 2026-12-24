@@ -213,7 +213,7 @@ static func rec(id: String) -> Dictionary:
 
 
 static func beaten(id: String) -> int:
-	return rec(id).beat
+	return Save.s.bosses.get(id, {}).get("beat", 0)
 
 
 ## The conversation before a boss table: {lines, ask?}. It only counts once the table is settled,
