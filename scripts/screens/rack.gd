@@ -18,11 +18,11 @@ func _init(m: Node, title: String, k: String, c: Callable) -> void:
 func _ready() -> void:
 	Ui.full(self)
 	mouse_filter = MOUSE_FILTER_STOP
-	add_child(Ui.backdrop(Color("2a5a48"), 0.93))
+	Ui.sheet(self)
 	var v := Ui.vbox(26, BoxContainer.ALIGNMENT_CENTER)
 	add_child(Ui.center(v))
-	v.add_child(Ui.label(t, 50, Data.CREAM, "limelight", HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(Ui.wrap(Data.KINDS[kind].desc, 28, 900, Data.CREAM, true))
+	v.add_child(Ui.script(t, 96, Data.RED, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(Ui.wrap(Data.KINDS[kind].desc, 36, 1200, Data.INK, true))
 	var g := GridContainer.new()
 	g.columns = 7
 	g.add_theme_constant_override("h_separation", 18)
@@ -31,13 +31,13 @@ func _ready() -> void:
 	v.add_child(g)
 	for i in Run.rack.size():
 		var r: Dictionary = Run.rack[i]
-		var pic := Ui.ball(r.num, r.kind, 120)
-		var c := Card.make(pic, Data.KINDS[r.kind].name, "", Data.DIM if r.kind == "plain" else Data.BRASS, func():
+		var pic := Ui.ball(r.num, r.kind, 150)
+		var c := Card.make(pic, Data.KINDS[r.kind].name, "", Data.GREEN, func():
 			main.close_overlay()
-			cb.call(i), {"w": 164, "h": 206, "ts": 22})
+			cb.call(i), {"w": 210, "h": 250, "block": 188, "ts": 36})
 		c.mouse_entered.connect(func(): pic.material.set_shader_parameter("kind", TableView.KIND_IDS[kind]))
 		c.mouse_exited.connect(func(): pic.material.set_shader_parameter("kind", TableView.KIND_IDS[r.kind]))
 		g.add_child(c)
-	var b := Ui.button("Never mind", main.close_overlay, 24)
+	var b := Ui.button("Never mind", main.close_overlay, 40)
 	b.size_flags_horizontal = SIZE_SHRINK_CENTER
 	v.add_child(b)

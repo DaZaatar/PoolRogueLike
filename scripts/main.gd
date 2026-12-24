@@ -1,43 +1,74 @@
 extends Node
-## Owns the 3D view and swaps screens over it. The run's flow lives here.
+## Owns the sheet everything is printed on, and swaps screens on it. The run's flow lives here.
 
 var view: TableView
 var ui: Control
 var current: Control
 var overlay: Control
 var iris: ColorRect
+var tips: Control
+var press_pass: ColorRect
 var _busy := false
 var door := {}
 
 
 func _ready() -> void:
 	randomize()
-	view = TableView.new()
-	add_child(view)
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	var paper := ColorRect.new()
+	paper.color = Data.PAPER
+	Ui.full(paper)
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(paper)
+	# The game is laid out on a fixed sheet, centred in whatever window there is.
 	ui = Control.new()
-	Ui.full(ui)
 	ui.theme = Ui.theme()
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ui)
+	view = TableView.new()
+	view.visible = false
+	ui.add_child(view)
 	var top := CanvasLayer.new()
 	top.layer = 5
 	add_child(top)
-	var tips := Control.new()
-	Ui.full(tips)
+	tips = Control.new()
 	tips.theme = Ui.theme()
 	tips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(tips)
 	Ui.tip_layer = tips
+	get_viewport().size_changed.connect(_lay_sheet)
+	_lay_sheet()
 	iris = ColorRect.new()
 	Ui.full(iris)
 	iris.material = ShaderMaterial.new()
 	iris.material.shader = load("res://shaders/iris.gdshader")
 	iris.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.add_child(iris)
+	var last := CanvasLayer.new()
+	last.layer = 10
+	add_child(last)
+	press_pass = ColorRect.new()
+	Ui.full(press_pass)
+	press_pass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	press_pass.material = ShaderMaterial.new()
+	press_pass.material.shader = load("res://shaders/press.gdshader")
+	press_pass.material.set_shader_parameter("noise", load("res://assets/print/noise.png"))
+	last.add_child(press_pass)
+	set_press(Save.s.press)
 	_iris(0.0)
 	title()
+
+
+func set_press(on: bool) -> void:
+	press_pass.visible = on
+
+
+func _lay_sheet() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	for c: Control in [ui, tips]:
+		c.size = Vector2(1920, 1080)
+		c.position = ((vs - c.size) / 2).round()
 
 
 func busy() -> bool:
@@ -64,6 +95,7 @@ func go(make: Callable) -> void:
 	Ui.hide_tip()
 	var s: Control = make.call()
 	current = s
+	view.visible = s is TableScreen
 	ui.add_child(s)
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -90,28 +122,10 @@ func _unhandled_input(e: InputEvent) -> void:
 # --- Flow -----------------------------------------------------------------------------------
 
 func title() -> void:
+	Run.active = false
 	go(func():
-		_showcase()
 		Sfx.music("bar")
 		return TitleScreen.new(self))
-
-
-func _showcase() -> void:
-	## A dressed table for the title screen to orbit.
-	Run.start_demo()
-	var r := TableRules.new()
-	r.setup({"boss": "", "layout": "classic", "mod": "none", "reward": "charm"})
-	r.shoot(Vector2(1, 0.03), 0.8, Vector2.ZERO)
-	for i in 70:
-		r.sim.advance(1.0 / 60.0)
-	r.sim.events.clear()
-	for b in r.sim.balls:
-		b.active = true
-		b.pos = r.sim.find_free(b.pos, b)
-	view.build(r.sim, 0)
-	view.set_awake(true)
-	view.orbit = true
-	Run.active = false
 
 
 func choose_cue() -> void:
@@ -134,7 +148,6 @@ func resume_run() -> void:
 
 func doors(saved: Array = []) -> void:
 	go(func():
-		view.orbit = true
 		Sfx.music("bar")
 		var ds: Array = saved if not saved.is_empty() else Run.roll_doors()
 		Run.save_run(ds)
@@ -176,7 +189,6 @@ func _table_done(phase: int, t: TableScreen) -> void:
 		ending(true)
 		return
 	go(func():
-		view.orbit = true
 		Sfx.music("bar")
 		return RewardScreen.new(self, pay, t.rules, phase == TableRules.Phase.WON, door))
 
@@ -200,7 +212,6 @@ func ending(won: bool) -> void:
 	Run.active = false
 	Save.write()
 	go(func():
-		view.orbit = true
 		Sfx.music("bar")
 		return EndScreen.new(self, won))
 

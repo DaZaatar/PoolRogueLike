@@ -1,5 +1,5 @@
 class_name Ui
-## Shared look and small widget factory. Everything is built in code against one theme.
+## Shared look and small widget factory. Everything is built in code: flat ink on paper, square corners.
 
 static var _f := {}
 static var _theme: Theme
@@ -12,14 +12,13 @@ static func font(n: String) -> Font:
 	return _f[n]
 
 
-static func box(bg: Color, border := Color.TRANSPARENT, w := 0, radius := 6, pad := 14) -> StyleBoxFlat:
+static func box(bg: Color, border := Color.TRANSPARENT, w := 0, pad := 14) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = bg
 	s.border_color = border
 	s.set_border_width_all(w)
-	s.set_corner_radius_all(radius)
 	s.set_content_margin_all(pad)
-	s.anti_aliasing_size = 0.8
+	s.anti_aliasing = false
 	return s
 
 
@@ -29,34 +28,41 @@ static func theme() -> Theme:
 	var t := Theme.new()
 	t.default_font = font("barlow500")
 	t.default_font_size = 24
-	t.set_color("font_color", "Label", Data.CREAM)
-	t.set_color("default_color", "RichTextLabel", Data.CREAM)
+	t.set_color("font_color", "Label", Data.INK)
+	t.set_color("default_color", "RichTextLabel", Data.INK)
 	t.set_font("bold_font", "RichTextLabel", font("barlow700"))
-	t.set_font("font", "Button", font("barlow700"))
-	t.set_font_size("font_size", "Button", 28)
-	t.set_color("font_color", "Button", Data.CREAM)
-	t.set_color("font_hover_color", "Button", Color.WHITE)
-	t.set_color("font_focus_color", "Button", Color.WHITE)
-	t.set_color("font_pressed_color", "Button", Data.BRASS)
-	t.set_color("font_disabled_color", "Button", Color(Data.DIM, 0.5))
-	var pad := 12
-	var bn := box(Color("2a171c"), Color("7a5530"), 2, 5, pad)
-	var bh := box(Color("a8301f"), Data.BRASS, 2, 5, pad)
-	var bd := box(Color("1a1014"), Color("3a2a26"), 2, 5, pad)
-	for s: StyleBoxFlat in [bn, bh, bd]:
-		s.content_margin_left = 26
-		s.content_margin_right = 26
-	t.set_stylebox("normal", "Button", bn)
-	t.set_stylebox("hover", "Button", bh)
-	t.set_stylebox("pressed", "Button", box(Color("6e1d14"), Data.BRASS, 2, 5, pad))
-	t.set_stylebox("disabled", "Button", bd)
+	t.set_font("font", "Button", font("league"))
+	t.set_font_size("font_size", "Button", 36)
+	t.set_color("font_color", "Button", Data.INK)
+	for k in ["font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		t.set_color(k, "Button", Data.PAPER)
+	t.set_color("font_disabled_color", "Button", Color(Data.DIM, 0.6))
+	var st := {"normal": box(Data.CARD, Data.INK, 4, 8), "hover": box(Data.RED, Data.INK, 4, 8),
+		"pressed": box(Data.INK, Data.INK, 4, 8), "disabled": box(Data.PAPER, Color(Data.DIM, 0.5), 3, 8)}
+	for k: String in st:
+		st[k].content_margin_left = 24
+		st[k].content_margin_right = 24
+		t.set_stylebox(k, "Button", st[k])
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	t.set_stylebox("panel", "PanelContainer", box(Color("180d12f2"), Color("5a3d28"), 2, 8, 22))
+	t.set_stylebox("panel", "PanelContainer", box(Data.CARD, Data.INK, 4, 24))
+	var track := box(Data.INK, Data.INK, 0, 0)
+	track.content_margin_top = 4
+	track.content_margin_bottom = 4
+	t.set_stylebox("slider", "HSlider", track)
+	t.set_stylebox("grabber_area", "HSlider", box(Data.RED, Data.RED, 0, 0))
+	t.set_stylebox("grabber_area_highlight", "HSlider", box(Data.RED, Data.RED, 0, 0))
+	var knob := GradientTexture2D.new()
+	knob.width = 18
+	knob.height = 34
+	knob.gradient = Gradient.new()
+	knob.gradient.colors = PackedColorArray([Data.INK, Data.INK])
+	for k in ["grabber", "grabber_highlight", "grabber_disabled"]:
+		t.set_icon(k, "HSlider", knob)
 	_theme = t
 	return t
 
 
-static func label(text: String, size := 24, color := Data.CREAM, f := "barlow500", align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+static func label(text: String, size := 24, color := Data.INK, f := "barlow500", align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.add_theme_font_override("font", font(f))
@@ -67,7 +73,17 @@ static func label(text: String, size := 24, color := Data.CREAM, f := "barlow500
 	return l
 
 
-static func wrap(text: String, size: int, width: float, color := Data.CREAM, center := false) -> RichTextLabel:
+## Brush script, for names and titles.
+static func script(text: String, size: int, color := Data.RED, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	return label(text, size, color, "yellowtail", align)
+
+
+## Tall poster capitals.
+static func poster(text: String, size: int, color := Data.INK, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	return label(text.to_upper(), size, color, "league", align)
+
+
+static func wrap(text: String, size: int, width: float, color := Data.INK, center := false) -> RichTextLabel:
 	var r := RichTextLabel.new()
 	r.bbcode_enabled = true
 	r.fit_content = true
@@ -82,17 +98,37 @@ static func wrap(text: String, size: int, width: float, color := Data.CREAM, cen
 	return r
 
 
-static func button(text: String, cb: Callable, size := 28) -> Button:
+static func button(text: String, cb: Callable, size := 36, primary := false) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = text.to_upper()
 	b.add_theme_font_size_override("font_size", size)
 	b.focus_mode = Control.FOCUS_NONE
+	if primary:
+		var n := box(Data.RED, Data.INK, 4, 8)
+		n.content_margin_left = 30
+		n.content_margin_right = 30
+		var h := n.duplicate()
+		h.bg_color = Data.INK
+		b.add_theme_stylebox_override("normal", n)
+		b.add_theme_stylebox_override("hover", h)
+		b.add_theme_color_override("font_color", Data.PAPER)
 	b.mouse_entered.connect(func(): if not b.disabled: Sfx.play("hover", -10))
 	b.pressed.connect(func():
 		Sfx.play("click", -5)
 		if cb.is_valid():
 			cb.call())
 	return b
+
+
+## Same button, different margins (left/right, top/bottom).
+static func tighten(b: Button, x: float, y: float, bottom := -1.0) -> void:
+	for k: String in ["normal", "hover", "pressed", "disabled"]:
+		var s: StyleBoxFlat = theme().get_stylebox(k, "Button").duplicate()
+		s.content_margin_left = x
+		s.content_margin_right = x
+		s.content_margin_top = y
+		s.content_margin_bottom = bottom if bottom >= 0 else y
+		b.add_theme_stylebox_override(k, s)
 
 
 static func vbox(sep := 12, align := BoxContainer.ALIGNMENT_BEGIN) -> VBoxContainer:
@@ -111,33 +147,54 @@ static func hbox(sep := 12, align := BoxContainer.ALIGNMENT_BEGIN) -> HBoxContai
 	return h
 
 
-static func image(path: String, size: float, tint := Color.WHITE) -> TextureRect:
+static func rule(w := 5, color := Data.INK) -> ColorRect:
+	var c := ColorRect.new()
+	c.color = color
+	c.custom_minimum_size.y = w
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
+static func image(path: String, size: Vector2, tint := Color.WHITE) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = load(path)
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	t.custom_minimum_size = Vector2(size, size)
+	t.custom_minimum_size = size
+	t.size = size
 	t.modulate = tint
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	t.pivot_offset = Vector2(size, size) / 2
+	t.pivot_offset = size / 2
 	return t
 
 
-static func icon(name: String, size: float, tint := Data.CREAM) -> TextureRect:
-	return image("res://assets/icons/%s.png" % name, size, tint)
+static func icon(name: String, size: float, tint := Data.INK) -> TextureRect:
+	return image("res://assets/icons/%s.png" % name, Vector2(size, size), tint)
+
+
+## One of the carved characters, `h` pixels tall.
+static func figure(name: String, h: float) -> TextureRect:
+	return image("res://assets/figures/%s.png" % name, Vector2(h * 0.6, h))
 
 
 static func ball(num: int, kind: String, size: float) -> ColorRect:
 	var c := ColorRect.new()
 	c.custom_minimum_size = Vector2(size, size)
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/ball_icon.gdshader")
-	m.set_shader_parameter("tex", load("res://assets/textures/ball_%d.png" % num))
-	m.set_shader_parameter("kind", TableView.KIND_IDS[kind])
-	c.material = m
+	c.size = Vector2(size, size)
+	c.material = ball_material(num, kind)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return c
+
+
+static func ball_material(num: int, kind: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/ball.gdshader")
+	m.set_shader_parameter("digits", load("res://assets/print/digits.png"))
+	m.set_shader_parameter("num", num)
+	m.set_shader_parameter("kind", TableView.KIND_IDS[kind])
+	m.set_shader_parameter("rot", Basis())
+	return m
 
 
 static func full(c: Control) -> Control:
@@ -153,24 +210,31 @@ static func center(child: Control) -> CenterContainer:
 	return c
 
 
-static func backdrop(tint := Color(0.55, 0.12, 0.08), strength := 0.86) -> ColorRect:
-	var r := ColorRect.new()
-	full(r)
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/backdrop.gdshader")
-	m.set_shader_parameter("tint", tint)
-	m.set_shader_parameter("strength", strength)
-	r.material = m
-	return r
+## A plain block of ink at a fixed place on the sheet.
+static func block(parent: Control, r: Rect2, color := Data.PAPER) -> ColorRect:
+	var c := ColorRect.new()
+	c.color = color
+	c.position = r.position
+	c.size = r.size
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(c)
+	return c
+
+
+static func sheet(parent: Control) -> void:
+	var c := ColorRect.new()
+	c.color = Data.PAPER
+	full(c)
+	parent.add_child(c)
 
 
 static func pop(c: Control, delay := 0.0) -> void:
 	c.modulate.a = 0.0
 	c.pivot_offset = c.size / 2 if c.size.x > 0 else c.custom_minimum_size / 2
-	c.scale = Vector2(0.86, 0.86)
+	c.scale = Vector2(1.12, 1.12)
 	var tw := c.create_tween().set_parallel()
-	tw.tween_property(c, "modulate:a", 1.0, 0.18).set_delay(delay)
-	tw.tween_property(c, "scale", Vector2.ONE, 0.32).set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(c, "modulate:a", 1.0, 0.06).set_delay(delay)
+	tw.tween_property(c, "scale", Vector2.ONE, 0.16).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 static func punch(c: Control, amt := 1.25) -> void:
@@ -197,13 +261,13 @@ static func _show_tip(c: Control, t: Array) -> void:
 	if t.is_empty() or not is_instance_valid(tip_layer):
 		return
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box(Color("120a0ef8"), t[2], 2, 6, 16))
+	p.add_theme_stylebox_override("panel", box(Data.CARD, Data.INK, 4, 16))
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var v := vbox(6)
-	v.add_child(label(t[0], 26, t[2], "barlow700"))
-	v.add_child(wrap(t[1], 21, 300))
+	var v := vbox(4)
+	v.add_child(poster(t[0], 34, t[2]))
+	v.add_child(Ui.wrap(t[1], 23, 300))
 	if t.size() > 3 and t[3] != "":
-		v.add_child(label(t[3], 18, Data.DIM))
+		v.add_child(label(t[3], 20, Data.DIM, "barlow700"))
 	p.add_child(v)
 	p.modulate.a = 0
 	tip_layer.add_child(p)
@@ -212,11 +276,14 @@ static func _show_tip(c: Control, t: Array) -> void:
 		return
 	p.reset_size()
 	var r := c.get_global_rect()
+	r.position -= tip_layer.global_position
 	var vs := tip_layer.size
 	var x := r.end.x + 12
 	if x + p.size.x > vs.x - 8:
 		x = r.position.x - p.size.x - 12
 	p.position = Vector2(maxf(8, x), clampf(r.get_center().y - p.size.y / 2, 8, vs.y - p.size.y - 8))
+	if r.position.y > vs.y * 0.8:     # bottom strip: sit above it, not over the neighbours
+		p.position = Vector2(clampf(r.get_center().x - p.size.x / 2, 8, vs.x - p.size.x - 8), 878 - p.size.y)
 	p.modulate.a = 1
 
 

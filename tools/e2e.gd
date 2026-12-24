@@ -51,6 +51,7 @@ func _initialize() -> void:
 					cur._use_hex(randi() % R.hexes.size())
 					continue
 				var a: Array = load("res://tools/bot_aim.gd").think(cur.rules, 0.003)
+				cur.angle_w.set_lift([0.0, 0.0, 25.0, 50.0][randi() % 4]); cur.spin_w.set_spin(Vector2(randf_range(-1, 1), 0) if randf() < 0.3 else Vector2.ZERO)
 				cur.aim = a[0]; cur.fine = 0.0; cur.power = a[1]
 				cur._shoot()
 			continue
@@ -58,7 +59,7 @@ func _initialize() -> void:
 			ends += 1
 			print("END won=%s floor=%d charms=%s best=%d" % [cur.won, R.floor_i, R.charms.map(func(c): return c.id), R.stats.best_shot])
 		var bs := buttons(m.overlay if m.overlay else cur)
-		bs = bs.filter(func(b): return not (b is Button and b.text in ["Quit", "Menu", "Title", "Back", "Settings", "How to play"]))
+		bs = bs.filter(func(b): return not (b is Button and b.text in ["QUIT", "MENU", "TITLE", "BACK", "SETTINGS", "HOW TO PLAY"]))
 		if bs.is_empty(): continue
 		var b: BaseButton = bs[randi() % bs.size()]
 		b.pressed.emit()

@@ -11,13 +11,15 @@ func _init(m: Node, title: String, text: String, btn: String, cb: Callable) -> v
 
 func _ready() -> void:
 	Ui.full(self)
-	add_child(Ui.backdrop(Color("8a1408"), 0.88))
-	var v := Ui.vbox(24, BoxContainer.ALIGNMENT_CENTER)
-	add_child(Ui.center(v))
-	var i := Ui.image("res://assets/portraits/scratch.png", 420)
-	v.add_child(i)
-	v.add_child(Ui.label(a[1], 64, Data.RED, "limelight", HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(Ui.wrap(a[2], 30, 900, Data.CREAM, true))
-	var b := Ui.button(a[3], a[4], 32)
-	b.size_flags_horizontal = SIZE_SHRINK_CENTER
+	Ui.sheet(self)
+	var f := Ui.figure("scratch", 1000)
+	add_child(f)
+	f.position = Vector2(60, 90)
+	var v := Ui.vbox(34)
+	add_child(v)
+	v.position = Vector2(740, 230)
+	v.add_child(Ui.script(a[1], 118))
+	v.add_child(Ui.wrap(a[2], 46, 1080))
+	var b := Ui.button(a[3], a[4], 64, true)
+	b.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	v.add_child(b)

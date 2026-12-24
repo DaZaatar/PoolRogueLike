@@ -6,8 +6,13 @@ var spin := Vector2.ZERO     # x: right english, y: follow (+) / draw (-)
 var _drag := false
 
 
-func _ready() -> void:
-	custom_minimum_size = Vector2(132, 132)
+func _init() -> void:
+	custom_minimum_size = Vector2(192, 176)
+	size = custom_minimum_size
+
+
+func _center() -> Vector2:
+	return Vector2(size.x / 2, 76)
 
 
 func _gui_input(e: InputEvent) -> void:
@@ -24,7 +29,7 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func _put(p: Vector2) -> void:
-	var v := (p - size / 2) / (size.x * 0.36)
+	var v := (p - _center()) / 48.0
 	set_spin(Vector2(v.x, -v.y))
 
 
@@ -35,15 +40,25 @@ func set_spin(v: Vector2) -> void:
 	queue_redraw()
 
 
+func words() -> String:
+	var a := ""
+	if absf(spin.y) > 0.2:
+		a = "TOP" if spin.y > 0 else "BACK"
+	if absf(spin.x) > 0.2:
+		a += (" " if a else "") + ("LEFT" if spin.x < 0 else "RIGHT")
+	return a + " SPIN" if a else "CENTRE"
+
+
 func _draw() -> void:
-	var c := size / 2
-	var r := size.x * 0.48
-	draw_circle(c, r, Color("5a3d28"), true, -1, true)
-	draw_circle(c, r - 3, Color("e9dcc0"), true, -1, true)
-	draw_circle(c + Vector2(-r, -r) * 0.18, r * 0.72, Color("fbf3e0"), true, -1, true)
-	draw_circle(c, r * 0.75, Color("00000022"), false, 1.5, true)
-	draw_line(c - Vector2(r * 0.75, 0), c + Vector2(r * 0.75, 0), Color("00000022"), 1.5)
-	draw_line(c - Vector2(0, r * 0.75), c + Vector2(0, r * 0.75), Color("00000022"), 1.5)
-	var p := c + Vector2(spin.x, -spin.y) * size.x * 0.36
-	draw_circle(p, 11, Color("7a160e"), true, -1, true)
-	draw_circle(p, 8, Color("e0452f"), true, -1, true)
+	var c := _center()
+	var K := Data.INK
+	draw_circle(c + Vector2(5, 6), 64, K, true, -1, true)
+	draw_circle(c, 66, K, true, -1, true)
+	draw_circle(c, 61, Data.PAPER, true, -1, true)
+	draw_circle(c, 48, K, false, 2.5, true)
+	draw_dashed_line(c - Vector2(48, 0), c + Vector2(48, 0), K, 2.5, 6)
+	draw_dashed_line(c - Vector2(0, 48), c + Vector2(0, 48), K, 2.5, 6)
+	var p := c + Vector2(spin.x, -spin.y) * 48
+	draw_circle(p, 15, K, true, -1, true)
+	draw_circle(p, 11, Data.RED, true, -1, true)
+	draw_string(Ui.font("league"), Vector2(0, 169), words(), HORIZONTAL_ALIGNMENT_CENTER, size.x, 25, K)

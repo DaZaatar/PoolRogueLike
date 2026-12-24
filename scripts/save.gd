@@ -5,7 +5,7 @@ const PATH := "user://save.cfg"
 var enabled := true
 
 var s := {
-	"music": 0.7, "sfx": 0.9, "fullscreen": false, "shake": true, "fast": false,
+	"music": 0.7, "sfx": 0.9, "fullscreen": false, "shake": true, "fast": false, "press": true,
 	"seen_help": false,
 	"unlocked": ["house"], "best_floor": 0, "wins": 0, "runs": 0, "pots": 0, "best_shot": 0,
 	"stake": 0, "last_cue": "house",

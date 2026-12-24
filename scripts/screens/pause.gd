@@ -12,17 +12,17 @@ func _init(m: Node) -> void:
 func _ready() -> void:
 	Ui.full(self)
 	mouse_filter = MOUSE_FILTER_STOP
-	add_child(Ui.backdrop(Color("5a2a1a"), 0.9))
+	Ui.sheet(self)
 	var p := PanelContainer.new()
 	add_child(Ui.center(p))
 	var v := Ui.vbox(16)
-	v.custom_minimum_size.x = 560
+	v.custom_minimum_size.x = 720
 	p.add_child(v)
-	v.add_child(Ui.label("Settings" if not Run.active else "Paused", 54, Data.BRASS, "limelight", HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(Ui.script("Settings" if not Run.active else "Paused", 110, Data.RED, HORIZONTAL_ALIGNMENT_CENTER))
 	for k: Array in [["Music", "music"], ["Sound", "sfx"]]:
 		var h := Ui.hbox(16)
-		var l := Ui.label(k[0], 28)
-		l.custom_minimum_size.x = 140
+		var l := Ui.poster(k[0], 40)
+		l.custom_minimum_size.x = 170
 		h.add_child(l)
 		var s := HSlider.new()
 		s.max_value = 1.0
@@ -38,24 +38,25 @@ func _ready() -> void:
 			Save.write())
 		h.add_child(s)
 		v.add_child(h)
-	for k: Array in [["Fullscreen (F11)", "fullscreen"], ["Screen shake", "shake"], ["Fast animations", "fast"]]:
+	for k: Array in [["Fullscreen (F11)", "fullscreen"], ["Screen shake", "shake"], ["Fast animations", "fast"], ["Worn print effect", "press"]]:
 		var h := Ui.hbox(16)
-		var l := Ui.label(k[0], 28)
+		var l := Ui.poster(k[0], 40)
 		l.size_flags_horizontal = SIZE_EXPAND_FILL
 		h.add_child(l)
-		var c := Ui.button("On" if Save.s[k[1]] else "Off", Callable(), 24)
+		var c := Ui.button("On" if Save.s[k[1]] else "Off", Callable(), 34)
 		c.custom_minimum_size.x = 110
 		c.pressed.connect(func():
 			Save.s[k[1]] = not Save.s[k[1]]
-			c.text = "On" if Save.s[k[1]] else "Off"
+			c.text = "ON" if Save.s[k[1]] else "OFF"
+			main.set_press(Save.s.press)
 			Save.apply()
 			Save.write())
 		h.add_child(c)
 		v.add_child(h)
-	v.add_child(Ui.button("Back" if not Run.active else "Resume", main.close_overlay))
+	v.add_child(Ui.button("Back" if not Run.active else "Resume", main.close_overlay, 44, true))
 	v.add_child(Ui.button("How to play", main.show_help))
 	if Run.active:
 		v.add_child(Ui.button("Save and leave to title", func():
 			main.close_overlay()
 			main.title()))
-		v.add_child(Ui.label("Saved at the last door you were offered.", 20, Data.DIM, "barlow500", HORIZONTAL_ALIGNMENT_CENTER))
+		v.add_child(Ui.label("Saved at the last door you were offered.", 26, Data.DIM, "barlow700", HORIZONTAL_ALIGNMENT_CENTER))

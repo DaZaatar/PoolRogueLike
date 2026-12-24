@@ -2,6 +2,8 @@ class_name DoorScreen
 extends Control
 ## Choose the next table.
 
+const NTH := ["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth"]
+
 var main: Node
 var ds: Array
 
@@ -13,55 +15,82 @@ func _init(m: Node, d: Array) -> void:
 
 func _ready() -> void:
 	Ui.full(self)
-	add_child(Ui.backdrop([Color("7a3a1a"), Color("8a1f38"), Color("a02a08")][Run.act()], 0.82))
+	Ui.sheet(self)
 	add_child(RunBar.new(main))
-	var v := Ui.vbox(22, BoxContainer.ALIGNMENT_CENTER)
-	add_child(Ui.center(v))
-	v.add_child(Ui.label(Data.ACTS[Run.act()].to_upper(), 24, Data.DIM, "barlow700", HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(Ui.label("The %s Circle: %s" % [["First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh", "Eighth", "Ninth"][Run.floor_i], Data.CIRCLES[Run.floor_i]], 60, Data.CREAM, "limelight", HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(_track())
-	var row := Ui.hbox(28, BoxContainer.ALIGNMENT_CENTER)
-	v.add_child(row)
 	if ds[0].boss != "":
-		var b: Dictionary = Data.BOSSES[ds[0].boss]
-		var h := Ui.hbox(40, BoxContainer.ALIGNMENT_CENTER)
-		row.add_child(h)
-		h.add_child(Ui.image("res://assets/portraits/%s.png" % b.portrait, 480))
-		var w := Ui.vbox(14, BoxContainer.ALIGNMENT_CENTER)
-		w.add_child(Ui.label(b.title.to_upper(), 24, Data.RED, "barlow700"))
-		w.add_child(Ui.label(b.name, 58, Data.CREAM, "limelight"))
-		w.add_child(Ui.wrap(b.rule, 30, 560, Color("f0a090")))
-		w.add_child(Ui.label("Debt  %s" % TableScreen._n(Run.door_debt(ds[0])), 54, Data.RED, "bebas"))
-		w.add_child(Ui.wrap("Pays [b]$%d[/b] and a choice of better charms." % Run.door_cash(ds[0]), 26, 560))
-		var go := Ui.button("Sit down", main.play_table.bind(ds[0]), 34)
-		go.size_flags_horizontal = SIZE_SHRINK_BEGIN
-		w.add_child(go)
-		h.add_child(w)
-		Ui.pop(h, 0.15)
+		_boss()
 		return
+	var h := Ui.script("The %s Circle" % NTH[Run.floor_i], 92)
+	add_child(h)
+	h.position = Vector2(60, 104)
+	var n := Ui.poster(Data.CIRCLES[Run.floor_i], 92, Data.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	add_child(n)
+	n.position = Vector2(1060, 118)
+	n.size = Vector2(800, 0)
+	_track(Vector2(60, 246))
 	var i := 0
 	for d: Dictionary in ds:
 		var l: Dictionary = Data.LAYOUTS[d.layout]
 		var desc: String = l.desc
 		if d.mod != "none":
-			desc += "\n\n[b]%s[/b]\n%s" % [Data.DOOR_MODS[d.mod].name, Data.DOOR_MODS[d.mod].desc]
-		var pic := Ui.vbox(2)
-		pic.add_child(Ui.icon(l.icon, 140, Data.CREAM))
-		var c := Card.make(pic, l.name, desc, Data.BRASS if d.mod == "none" else Data.RED, main.play_table.bind(d),
-			{"w": 340, "h": 460, "ts": 34, "ds": 23, "foot": "Pays $%d + %s" % [Run.door_cash(d), {"charm": "a charm", "ball": "a ball finish", "hex": "a hex"}[d.reward]], "tag": "DEBT  %s" % TableScreen._n(Run.door_debt(d))})
-		row.add_child(c)
-		Ui.pop(c, 0.1 + i * 0.08)
+			desc += "\n\n[b]%s.[/b] %s" % [Data.DOOR_MODS[d.mod].name, Data.DOOR_MODS[d.mod].desc]
+		var c := Card.make(Ui.icon(l.icon, 210, Data.PAPER), l.name, desc, [Data.INK, Data.RED, Data.GREEN][i], main.play_table.bind(d),
+			{"w": 580, "h": 726, "block": 262, "ts": 74, "ds": 31, "fs": 42,
+			"foot": "Pays $%d + %s" % [Run.door_cash(d), {"charm": "a charm", "ball": "a ball finish", "hex": "a hex"}[d.reward]]})
+		var debt := Ui.poster("Debt %s" % TableScreen._n(Run.door_debt(d)), 88, Data.INK, HORIZONTAL_ALIGNMENT_CENTER)
+		c.price_label.get_parent().add_child(debt)
+		c.price_label.get_parent().move_child(debt, c.price_label.get_index())
+		add_child(c)
+		c.position = Vector2(60 + i * 610, 312)
+		Ui.pop(c, 0.1 + i * 0.07)
 		i += 1
 
 
-func _track() -> Control:
-	var h := Ui.hbox(10, BoxContainer.ALIGNMENT_CENTER)
-	for i in 9:
-		var p := PanelContainer.new()
-		var boss := i % 3 == 2
-		var col := Data.BRASS if i == Run.floor_i else (Color("6a4a30") if i < Run.floor_i else Color("33222a"))
-		p.add_theme_stylebox_override("panel", Ui.box(col, Data.RED if boss else Color.TRANSPARENT, 3 if boss else 0, 30, 0))
-		p.custom_minimum_size = Vector2(38, 38) if boss else Vector2(26, 26)
-		p.size_flags_vertical = SIZE_SHRINK_CENTER
-		h.add_child(p)
-	return h
+func _track(p: Vector2) -> void:
+	## Nine circles in a row: struck through behind you, bosses horned.
+	var t := Track.new()
+	t.position = p
+	add_child(t)
+
+
+class Track extends Control:
+	func _init() -> void:
+		size = Vector2(1800, 50)
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		draw_line(Vector2(0, 25), Vector2(1800, 25), Data.INK, 6)
+		for i in 9:
+			var c := Vector2(24 + i * 219, 25)
+			var boss := i % 3 == 2
+			var r := 23.0 if boss else 17.0
+			if boss:
+				for s: float in [-1.0, 1.0]:
+					draw_colored_polygon(PackedVector2Array([c + Vector2(s * 6, -18), c + Vector2(s * 22, -10), c + Vector2(s * 25, -36)]), Data.INK)
+			draw_circle(c, r + 5, Data.INK, true, -1, true)
+			draw_circle(c, r, Data.RED if i == Run.floor_i else (Data.INK if i < Run.floor_i else Data.CARD), true, -1, true)
+
+
+func _boss() -> void:
+	var b: Dictionary = Data.BOSSES[ds[0].boss]
+	var f := Ui.figure(b.portrait, 960)
+	add_child(f)
+	f.position = Vector2(80, 120)
+	Ui.block(self, Rect2(700, 260, 1160, 7), Data.INK)
+	var top := Ui.poster("Circle %d: %s" % [Run.floor_i + 1, Data.CIRCLES[Run.floor_i]], 74)
+	add_child(top)
+	top.position = Vector2(700, 150)
+	var v := Ui.vbox(10)
+	add_child(v)
+	v.position = Vector2(700, 280)
+	var nm := Ui.script(b.name, 160)
+	while Ui.font("yellowtail").get_string_size(b.name, 0, -1, nm.get_theme_font_size("font_size")).x > 1120:
+		nm.add_theme_font_size_override("font_size", nm.get_theme_font_size("font_size") - 4)
+	v.add_child(nm)
+	v.add_child(Ui.poster(b.title, 64))
+	v.add_child(Ui.wrap(b.rule, 42, 1100))
+	v.add_child(Ui.poster("Debt %s" % TableScreen._n(Run.door_debt(ds[0])), 170, Data.RED))
+	v.add_child(Ui.wrap("Pays [b]$%d[/b] and a choice of better charms." % Run.door_cash(ds[0]), 34, 1100))
+	var go := Ui.button("Sit down", main.play_table.bind(ds[0]), 64, true)
+	go.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	v.add_child(go)
+	Ui.pop(f, 0.1)

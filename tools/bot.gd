@@ -10,7 +10,7 @@ func _initialize() -> void:
 	Run = root.get_node("Run")
 	Data = root.get_node("Data")
 	root.get_node("Save").enabled = false
-	var args := {"runs": "10", "err": "0.012", "cue": "house", "stake": "0"}
+	var args := {"runs": "10", "err": "0.012", "cue": "house", "stake": "0", "seed": "1000"}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.split("=")
 		args[kv[0]] = kv[1]
@@ -18,7 +18,7 @@ func _initialize() -> void:
 	var reach := {}
 	var t0 := Time.get_ticks_msec()
 	for r in int(args.runs):
-		Run.start(args.cue, int(args.stake), 1000 + r)
+		Run.start(args.cue, int(args.stake), int(args.seed) + r)
 		var log := ""
 		while Run.floor_i < 9 and Run.souls > 0:
 			var d: Dictionary = Run.roll_doors()[0]

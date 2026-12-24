@@ -19,32 +19,40 @@ func _init(m: Node, p: Dictionary, r: TableRules, w: bool, d: Dictionary) -> voi
 
 func _ready() -> void:
 	Ui.full(self)
-	add_child(Ui.backdrop(Color("8a5a1a"), 0.84))
+	Ui.sheet(self)
 	add_child(RunBar.new(main))
-	var v := Ui.vbox(20, BoxContainer.ALIGNMENT_CENTER)
-	add_child(Ui.center(v))
-	v.add_child(Ui.label("Debt paid" if won else "You got away", 64, Data.BRASS if won else Data.RED, "limelight", HORIZONTAL_ALIGNMENT_CENTER))
-	var h := Ui.hbox(46, BoxContainer.ALIGNMENT_CENTER)
-	v.add_child(h)
+	var h := Ui.script("Debt paid" if won else "You got away", 150)
+	add_child(h)
+	h.position = Vector2(60, 110)
 	var i := 0
 	for it: Array in [["The table", pay.base], ["Strokes left", pay.strokes], ["Overpaid", pay.over]]:
-		var b := Ui.vbox(0)
-		b.add_child(Ui.label("$%d" % it[1], 62, Data.BRASS if it[1] else Data.DIM, "bebas", HORIZONTAL_ALIGNMENT_CENTER))
-		b.add_child(Ui.label(it[0], 22, Data.DIM, "barlow500", HORIZONTAL_ALIGNMENT_CENTER))
-		h.add_child(b)
+		var b := Ui.vbox(-14)
+		b.add_child(Ui.poster("$%d" % it[1], 130, Data.INK if it[1] else Data.DIM, HORIZONTAL_ALIGNMENT_CENTER))
+		b.add_child(Ui.poster(it[0], 32, Data.DIM, HORIZONTAL_ALIGNMENT_CENTER))
+		b.custom_minimum_size.x = 220
+		add_child(b)
+		b.position = Vector2(1180 + i * 230, 112)
 		Ui.pop(b, 0.3 + i * 0.18)
 		if it[1]:
 			get_tree().create_timer(0.35 + i * 0.18).timeout.connect(Sfx.play.bind("coin", -4, 1.0 + i * 0.1))
 		i += 1
+	Ui.block(self, Rect2(60, 320, 1800, 7), Data.INK)
 	if not won:
-		v.add_child(Ui.wrap("The 8 got away, so there's nothing on the table for you.", 26, 800, Data.CREAM, true))
-		var b := Ui.button("To the bar", main.after_reward)
-		b.size_flags_horizontal = SIZE_SHRINK_CENTER
+		var f := Ui.figure("barkeep", 700)
+		add_child(f)
+		f.position = Vector2(80, 380)
+		var v := Ui.vbox(40)
+		add_child(v)
+		v.position = Vector2(640, 480)
+		v.add_child(Ui.wrap("The 8 got away, so there's nothing on the table for you.", 52, 1100))
+		var b := Ui.button("To the bar", main.after_reward, 56, true)
+		b.size_flags_horizontal = SIZE_SHRINK_BEGIN
 		v.add_child(b)
 		return
-	v.add_child(Ui.label("Take one", 34, Data.CREAM, "limelight", HORIZONTAL_ALIGNMENT_CENTER))
-	var row := Ui.hbox(24, BoxContainer.ALIGNMENT_CENTER)
-	v.add_child(row)
+	var tk := Ui.poster("Take one", 60)
+	add_child(tk)
+	tk.position = Vector2(60, 344)
+	var big := {"w": 440, "h": 590, "block": 270, "ts": 56, "ds": 30}
 	var got := []
 	for k in 3:
 		var c: Card
@@ -56,24 +64,27 @@ func _ready() -> void:
 				var id := Run.roll_charm(rar, got)
 				got.append(id)
 				var d: Dictionary = Data.CHARMS[id]
-				c = Card.make(Ui.image("res://assets/icons/charm_%s.png" % id, 150), d.name, d.desc, Data.charm_color(id), _take_charm.bind(id), {"tag": Data.RARITY[d.r].name.to_upper()})
+				big.tag = Data.RARITY[d.r].name
+				c = Card.make(Ui.icon(d.icon, 200, Data.PAPER), d.name, d.desc, Data.charm_color(id), _take_charm.bind(id), big)
 			"ball":
 				var id := Run.roll_kind(got)
 				got.append(id)
 				var d: Dictionary = Data.KINDS[id]
-				c = Card.make(Ui.ball(Run.rack[Run.rng.randi_range(0, Run.rack.size() - 1)].num, id, 140), d.name, d.desc, Data.RARITY[d.rarity].color, _take_ball.bind(id), {"tag": "BALL FINISH"})
+				c = Card.make(Ui.ball(Run.rack[Run.rng.randi_range(0, Run.rack.size() - 1)].num, id, 200), d.name, d.desc, Data.GREEN, _take_ball.bind(id), big)
 			_:
 				var id := Run.roll_hex(got)
 				got.append(id)
 				var d: Dictionary = Data.HEXES[id]
-				c = Card.make(Ui.image("res://assets/icons/hex_%s.png" % id, 140), d.name, d.desc, Data.VIOLET, _take_hex.bind(id), {"tag": "HEX"})
-		row.add_child(c)
-		Ui.pop(c, 0.8 + k * 0.1)
+				big.tag = "Hex: one use"
+				c = Card.make(Ui.icon(d.icon, 200, Data.PAPER), d.name, d.desc, Data.INK, _take_hex.bind(id), big)
+		add_child(c)
+		c.position = Vector2(60 + k * 470, 434)
+		Ui.pop(c, 0.7 + k * 0.08)
 	var skip := Ui.button("Leave it (+$3)", func():
 		Run.cash += 3
-		main.after_reward(), 24)
-	skip.size_flags_horizontal = SIZE_SHRINK_CENTER
-	v.add_child(skip)
+		main.after_reward(), 44)
+	add_child(skip)
+	skip.position = Vector2(1500, 940)
 
 
 func _take_charm(id: String) -> void:

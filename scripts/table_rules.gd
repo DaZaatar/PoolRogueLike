@@ -3,6 +3,10 @@ extends RefCounted
 ## One table of pool: strokes, debt, scoring, boss behaviour. Presentation-free.
 ## The view calls shoot(), steps `sim`, then calls finish_shot() and plays back the returned beats.
 
+const CURVE_MULT := 3
+const JUMP_MULT := 4
+const CURVE_MIN := 0.5     # ball must leave its line by this much to count
+
 enum Phase { AIM, ROLLING, WON, LOST, ESCAPED }
 
 var sim := PoolSim.new()
@@ -142,12 +146,17 @@ func speed_for(power: float) -> float:
 	return lerpf(2.5, max_power(), pow(clampf(power, 0, 1), 1.6))
 
 
-func shoot(dir: Vector2, power: float, spin: Vector2) -> void:
+func shot_speed(power: float, lift: float) -> float:
+	## A raised cue hits softer: down to 60% at the steepest.
+	return speed_for(power) * (1.0 - 0.4 * clampf(lift / 80.0, 0.0, 1.0))
+
+
+func shoot(dir: Vector2, power: float, spin: Vector2, lift := 0.0) -> void:
 	_snapshot()
 	spun = spin.length() > 0.25
 	ball_in_hand = false
 	phase = Phase.ROLLING
-	sim.strike(dir, speed_for(power), spin * spin_scale())
+	sim.strike(dir, shot_speed(power, lift), spin * spin_scale(), lift)
 
 
 func place_cue(p: Vector2) -> bool:
@@ -243,11 +252,11 @@ func finish_shot() -> Dictionary:
 	## Resolves the finished shot. Returns everything the view needs to act it out:
 	## {beats:[{text,pts,mult,x,pos}], gained, pts, mult, scratch, notes:[], eight:"", souls_lost, outcome}
 	var out := {"beats": [], "gained": 0, "pts": 0, "mult": 0.0, "scratch": false, "notes": [], "eight": "",
-		"soul_lost": false, "balls": 0, "refund": 0, "was_live": live(), "rerack": false, "chopped": -1, "phase_up": false}
+		"soul_lost": false, "balls": 0, "refund": 0, "was_live": live(), "off": sim.off_table, "rerack": false, "chopped": -1, "phase_up": false}
 	var free := breaking or charged < 0
 	charged = 0
 	var objs := sim.pots.filter(func(p): return p.ball.num != 0 and p.ball.num != 8)
-	var cue_down := sim.pots.any(func(p): return p.ball.num == 0)
+	var cue_down := sim.off_table or sim.pots.any(func(p): return p.ball.num == 0)
 	var eight_down := sim.pots.any(func(p): return p.ball.num == 8)
 	out.balls = objs.size()
 	Run.stats.shots += 1
@@ -524,6 +533,16 @@ func _score(objs: Array, out: Dictionary) -> void:
 		mult += m
 		tricks += 1
 		beats.append({"text": "KICK SHOT  +%d MULT" % m, "mult": m})
+	# The cue ball bent round something, or went over it.
+	if not breaking and sim.first_contact >= 0:
+		if sim.bend > CURVE_MIN:
+			mult += CURVE_MULT
+			tricks += 1
+			beats.append({"text": "CURVE  +%d MULT" % CURVE_MULT, "mult": CURVE_MULT})
+		if sim.hopped:
+			mult += JUMP_MULT
+			tricks += 1
+			beats.append({"text": "JUMP  +%d MULT" % JUMP_MULT, "mult": JUMP_MULT})
 	var total_rails := 0
 	for b in sim.balls:
 		total_rails += b.rails

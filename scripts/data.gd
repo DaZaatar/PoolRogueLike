@@ -1,19 +1,18 @@
 extends Node
 ## All game content lives here as plain data. Behaviour is in table_rules.gd / pool_sim.gd.
 
-const INK := Color("150c10")
-const CREAM := Color("f3e6cb")
-const DIM := Color("a8937c")
-const RED := Color("e0452f")
-const BRASS := Color("e2ae4a")
-const TEAL := Color("5fc9b2")
-const VIOLET := Color("b07be8")
-const BLUE := Color("6aa8f0")
+# Four inks on two papers. Nothing in the game uses another colour.
+const PAPER := Color("ead9b8")
+const CARD := Color("f6ebd2")
+const INK := Color("1c1916")
+const RED := Color("c4341f")
+const GREEN := Color("2e6b52")
+const DIM := Color("6f5f49")
 
 const RARITY := {
-	1: {"name": "Common", "color": Color("d08d5b"), "weight": 60},
-	2: {"name": "Uncommon", "color": Color("cfd6e0"), "weight": 30},
-	3: {"name": "Rare", "color": Color("f3c64f"), "weight": 10},
+	1: {"name": "Common", "color": INK, "weight": 60},
+	2: {"name": "Uncommon", "color": GREEN, "weight": 30},
+	3: {"name": "Rare", "color": RED, "weight": 10},
 }
 
 const DEBTS := [80, 130, 210, 320, 480, 750, 1050, 1500, 2300]
@@ -101,19 +100,19 @@ const HEXES := {
 
 const CUES := {
 	"house": {"name": "The House Cue", "desc": "Straight enough. Nobody will miss it.", "perk": "No surprises.",
-		"color": Color("a8703a"), "wrap": Color("2a2a2a"), "power": 1.0, "spin": 1.0, "aim": 1.0, "souls": 3, "strokes": 0,
+		"color": INK, "wrap": RED, "power": 1.0, "spin": 1.0, "aim": 1.0, "souls": 3, "strokes": 0,
 		"unlock": ""},
 	"long": {"name": "Long Tom", "desc": "Carved from a church pew. Sees further than you do.", "perk": "Aim line twice as long. Starts with Foresight. -1 stroke.",
-		"color": Color("6b4a2a"), "wrap": Color("d9c27a"), "power": 1.0, "spin": 1.0, "aim": 2.0, "souls": 3, "strokes": -1,
+		"color": CARD, "wrap": INK, "power": 1.0, "spin": 1.0, "aim": 2.0, "souls": 3, "strokes": -1,
 		"unlock": "Beat your first boss."},
 	"viper": {"name": "The Viper", "desc": "It bites. Mostly the cloth.", "perk": "50% more spin. Bank and kick shots give +2 mult. Shorter aim line.",
-		"color": Color("2f7a4d"), "wrap": Color("101a12"), "power": 1.0, "spin": 1.5, "aim": 0.7, "souls": 3, "strokes": 0,
+		"color": GREEN, "wrap": INK, "power": 1.0, "spin": 1.5, "aim": 0.7, "souls": 3, "strokes": 0,
 		"unlock": "Pot 60 balls in total."},
 	"sledge": {"name": "Big Bertha", "desc": "Subtlety is for the living.", "perk": "15% more power. Starts with 2 Iron balls. Break pots score x1.5. -1 stroke.",
-		"color": Color("8a2a20"), "wrap": Color("30302f"), "power": 1.15, "spin": 0.8, "aim": 0.8, "souls": 3, "strokes": -1,
+		"color": RED, "wrap": INK, "power": 1.15, "spin": 0.8, "aim": 0.8, "souls": 3, "strokes": -1,
 		"unlock": "Pot 3 balls in one shot."},
 	"bone": {"name": "The Femur", "desc": "Don't ask whose.", "perk": "Everything scores x1.5. You have only 1 soul.",
-		"color": Color("e8dfc8"), "wrap": Color("6e1420"), "power": 1.0, "spin": 1.0, "aim": 1.0, "souls": 1, "strokes": 0,
+		"color": CARD, "wrap": RED, "power": 1.0, "spin": 1.0, "aim": 1.0, "souls": 1, "strokes": 0,
 		"unlock": "Win your soul back once."},
 }
 
@@ -194,6 +193,7 @@ const BARKEEP := [
 	"I polished these myself. With what? Don't ask with what.",
 	"Heat's only good till you miss. Same as anything.",
 	"Never trust a table that's smiling.",
+	"Ball in the way? Lift the cue and go over it. Or round it. Physics is a suggestion here.",
 ]
 
 # --- Events: {text, options:[{label, effect, result}]} ------------------------------------
@@ -239,7 +239,7 @@ const EVENTS := {
 
 
 func bb(s: String) -> String:
-	return s.replace("[b]", "[color=#e2ae4a]").replace("[/b]", "[/color]")
+	return s.replace("[b]", "[color=#c4341f][b]").replace("[/b]", "[/b][/color]")
 
 
 func charm_color(id: String) -> Color:

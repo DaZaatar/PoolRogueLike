@@ -6,6 +6,8 @@ signal finished(phase: int)
 
 enum S { INTRO, PLACE, AIM, CHARGE, ROLL, PLAY }
 
+const HUD_Y := 890.0
+
 var main: Node
 var view: TableView
 var rules: TableRules
@@ -15,46 +17,44 @@ var fine := 0.0
 var last_mouse := Vector2.ZERO
 var press := Vector2.ZERO
 var power := 0.0
+var last_power := 0.5
 var strike_t := -1.0
 var slowmo := 0.0
 var speedup := false
 var fs_sim: PoolSim
 var fs_paths := {}
 var fs_key := ""
+var probe := {}
+var probe_key := ""
 var sway := 0.0
 var _acc := 0.0
 var _roll_time := 0.0
-var _clack_cd := 0.0
 
 # displayed values
 var d_score := 0.0
-var d_pts := 0.0
-var d_mult := 0.0
 
 var l_debt: Label
 var l_score: Label
-var l_pts: Label
-var l_mult: Label
-var l_heat: Label
-var l_strokes: Label
+var l_paid: Label
+var l_shot: Label
+var l_what: Label
 var l_cash: Label
+var hint: PanelContainer
 var l_hint: Label
+var banner: PanelContainer
 var l_banner: Label
-var l_live: Label
-var bar: ProgressBar
-var pips: HBoxContainer
+var matches: MatchRow
 var souls: HBoxContainer
-var charm_grid: GridContainer
-var hex_row: HBoxContainer
+var charm_box: Control
+var hex_box: Control
 var spin_w: SpinWidget
-var power_bar: ProgressBar
-var portrait: TextureRect
+var angle_w: AngleWidget
+var figure: TextureRect
 var bubble: PanelContainer
 var bubble_text: RichTextLabel
+var bubble_tw: Tween
 var charm_nodes := []
-var heat_icon: TextureRect
 var popups: Control
-var left_grid: GridContainer
 
 
 func setup(m: Node, door: Dictionary) -> void:
@@ -62,7 +62,6 @@ func setup(m: Node, door: Dictionary) -> void:
 	view = m.view
 	rules = TableRules.new()
 	rules.setup(door)
-	view.orbit = false
 	view.build(rules.sim, Run.act())
 
 
@@ -82,17 +81,19 @@ func _ready() -> void:
 
 
 func _intro() -> void:
-	l_hint.text = ""
+	_set_hint("")
 	await _wait(0.5)
 	if rules.boss != "":
 		var b: Dictionary = Data.BOSSES[rules.boss]
 		_say(b.intro[0])
-		_banner(b.name.to_upper(), Data.RED, 1.6)
-		await _wait(2.4)
+		_banner(b.name, Data.RED, 1.6)
+		await _wait(2.6)
 		_say(b.intro[1])
 	else:
-		_banner(Data.LAYOUTS[rules.door.layout].name.to_upper(), Data.BRASS, 1.0)
+		_banner(Data.LAYOUTS[rules.door.layout].name, Data.INK, 1.0)
 		await _wait(0.9)
+		if randf() < 0.6:
+			_say(Data.BARKEEP[randi() % Data.BARKEEP.size()])
 	if not Save.s.seen_help:
 		Save.s.seen_help = true
 		Save.write()
@@ -102,268 +103,249 @@ func _intro() -> void:
 
 # --- HUD --------------------------------------------------------------------------------
 
-func _panel(left: bool) -> VBoxContainer:
-	var p := PanelContainer.new()
-	add_child(p)
-	p.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE if left else PRESET_RIGHT_WIDE)
-	if left:
-		p.offset_left = 18
-		p.offset_right = 288
-	else:
-		p.offset_left = -288
-		p.offset_right = -18
-	p.offset_top = 18
-	p.offset_bottom = -18
-	p.add_theme_stylebox_override("panel", Ui.box(Color("140a0ee0"), Color("5a3d28"), 2, 10, 18))
-	var v := Ui.vbox(10)
-	p.add_child(v)
-	return v
-
-
-func _head(t: String) -> Label:
-	return Ui.label(t, 18, Data.DIM, "barlow700")
+func _put(c: Control, x: float, y: float) -> Control:
+	add_child(c)
+	c.position = Vector2(x, y)
+	return c
 
 
 func _build_hud() -> void:
-	var L := _panel(true)
-	var roman: String = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"][Run.floor_i]
-	L.add_child(_head("CIRCLE " + roman))
-	var nm := Ui.label(Data.CIRCLES[Run.floor_i], 40, Data.CREAM, "limelight")
-	L.add_child(nm)
-	L.add_child(HSeparator.new())
-	var hb := Ui.hbox(8)
-	var dl := _head("DEBT")
-	dl.size_flags_horizontal = SIZE_EXPAND_FILL
-	hb.add_child(dl)
-	l_debt = Ui.label("", 34, Data.RED, "bebas")
-	hb.add_child(l_debt)
-	L.add_child(hb)
-	l_score = Ui.label("0", 78, Data.CREAM, "bebas", HORIZONTAL_ALIGNMENT_CENTER)
-	l_score.add_theme_constant_override("line_spacing", -10)
-	L.add_child(l_score)
-	bar = _bar(Data.RED)
-	bar.custom_minimum_size.y = 16
-	L.add_child(bar)
-	l_live = Ui.label("Pay up, then sink the 8", 20, Data.DIM, "barlow700", HORIZONTAL_ALIGNMENT_CENTER)
-	L.add_child(l_live)
-	# points x mult
-	var pm := Ui.hbox(8, BoxContainer.ALIGNMENT_CENTER)
-	for i in 2:
-		if i == 1:
-			pm.add_child(Ui.label("x", 34, Data.CREAM, "barlow700"))
-		var b := PanelContainer.new()
-		b.add_theme_stylebox_override("panel", Ui.box([Color("1f4a7a"), Color("8a2318")][i], Color(1, 1, 1, 0.15), 2, 6, 4))
-		b.custom_minimum_size = Vector2(98, 62)
-		var l := Ui.label("0", 44, Color.WHITE, "bebas", HORIZONTAL_ALIGNMENT_CENTER)
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		b.add_child(l)
-		pm.add_child(b)
-		if i == 0: l_pts = l
-		else: l_mult = l
-	L.add_child(pm)
-	var cap := Ui.hbox(0)
-	for t: String in ["POINTS", "MULT"]:
-		var x := Ui.label(t, 16, Data.DIM, "barlow700", HORIZONTAL_ALIGNMENT_CENTER)
-		x.size_flags_horizontal = SIZE_EXPAND_FILL
-		cap.add_child(x)
-	L.add_child(cap)
-	var hr := Ui.hbox(10)
-	heat_icon = Ui.icon("fire", 38, Data.DIM)
-	hr.add_child(heat_icon)
-	l_heat = Ui.label("", 26, Data.CREAM, "barlow700")
-	hr.add_child(l_heat)
-	var hw := PanelContainer.new()
-	hw.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	hw.add_child(hr)
-	Ui.tip(hw, func(): return ["Heat", "Every scoring shot in a row adds [b]+1[/b] mult to the next. A miss puts it out.", Color("ff8a3a")])
-	L.add_child(hw)
-	L.add_child(HSeparator.new())
-	var sr := Ui.hbox(8)
-	var sl := _head("STROKES")
-	sl.size_flags_horizontal = SIZE_EXPAND_FILL
-	sr.add_child(sl)
-	l_strokes = Ui.label("", 40, Data.CREAM, "bebas")
-	sr.add_child(l_strokes)
-	L.add_child(sr)
-	pips = Ui.hbox(4)
-	pips.custom_minimum_size.y = 16
-	L.add_child(pips)
-	L.add_child(_head("STILL ON THE TABLE"))
-	left_grid = GridContainer.new()
-	left_grid.columns = 6
-	left_grid.add_theme_constant_override("h_separation", 5)
-	left_grid.add_theme_constant_override("v_separation", 5)
-	L.add_child(left_grid)
-	var sp := Control.new()
-	sp.size_flags_vertical = SIZE_EXPAND_FILL
-	sp.mouse_filter = MOUSE_FILTER_IGNORE
-	L.add_child(sp)
-	L.add_child(_head("SOULS"))
-	souls = Ui.hbox(6)
-	souls.custom_minimum_size.y = 44
-	L.add_child(souls)
-	l_cash = Ui.label("", 44, Data.BRASS, "bebas")
-	L.add_child(l_cash)
+	var boss: Dictionary = Data.BOSSES[rules.boss] if rules.boss != "" else {}
+	Ui.block(self, Rect2(0, 0, 346, 222), Data.PAPER)     # the cue slides under this
+	# left column: who you're playing, what the catch is, what you have left
+	var fig := Ui.figure(boss.get("portrait", "barkeep"), 600)
+	var clip := Control.new()
+	clip.clip_contents = true
+	clip.mouse_filter = MOUSE_FILTER_IGNORE
+	clip.size = Vector2(344, 610)
+	_put(clip, 0, 262)
+	clip.add_child(fig)
+	fig.position = Vector2(-6, 10)
+	figure = fig
+	Ui.block(self, Rect2(14, 869, 326, 6), Data.INK)
+	var nm: String = boss.name if boss else Data.LAYOUTS[rules.door.layout].name
+	var t := Ui.script(nm, 62)
+	while t.get_theme_font("font").get_string_size(nm, 0, -1, t.get_theme_font_size("font_size")).x > 308:
+		t.add_theme_font_size_override("font_size", t.get_theme_font_size("font_size") - 2)
+	t.size = Vector2(320, 80)
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_put(t, 20, 2)
+	var rule: String = boss.rule if boss else Data.LAYOUTS[rules.door.layout].desc
+	if rules.door.mod != "none":
+		rule += " [b]%s.[/b]" % Data.DOOR_MODS[rules.door.mod].name
+	var cr := Ui.wrap("[b]Circle %d.[/b] %s" % [Run.floor_i + 1, rule], 23, 316)
+	cr.add_theme_constant_override("line_separation", -3)
+	_put(cr, 20, 80)
+	souls = Ui.hbox(3)
+	_put(souls, 20, 176)
+	l_cash = Ui.poster("", 44, Data.RED)
+	_put(l_cash, 176, 170)
+	var menu := Ui.button("Menu", func(): main.show_pause(), 24)
+	Ui.tighten(menu, 14, 5)
+	_put(menu, 262, 176)
 
-	var Rr := _panel(false)
-	Rr.add_child(_head("CHARMS"))
-	charm_grid = GridContainer.new()
-	charm_grid.columns = 2
-	charm_grid.add_theme_constant_override("h_separation", 14)
-	charm_grid.add_theme_constant_override("v_separation", 10)
-	charm_grid.custom_minimum_size.y = 344
-	Rr.add_child(charm_grid)
-	Rr.add_child(_head("HEXES  (click to use)"))
-	hex_row = Ui.hbox(6)
-	hex_row.custom_minimum_size.y = 74
-	Rr.add_child(hex_row)
-	var sp2 := Control.new()
-	sp2.size_flags_vertical = SIZE_EXPAND_FILL
-	sp2.mouse_filter = MOUSE_FILTER_IGNORE
-	Rr.add_child(sp2)
-	Rr.add_child(_head("SPIN  (drag, or WASD)"))
+	# the tab
+	var bill := Bill.new()
+	_put(bill, 20, HUD_Y)
+	for r: Array in [["YOU OWE", 4], ["PAID", 44]]:
+		var l := Ui.poster(r[0], 36)
+		bill.add_child(l)
+		l.position = Vector2(16, r[1])
+	l_debt = _num(bill, 4, 40)
+	l_score = _num(bill, 44, 40)
+	l_what = Ui.poster("", 36, Data.RED)
+	bill.add_child(l_what)
+	l_what.position = Vector2(16, 108)
+	l_shot = _num(bill, 92, 62)
+	l_shot.add_theme_color_override("font_color", Data.RED)
+	Ui.tip(bill, func(): return ["The tab", "Each shot scores [b]points x mult[/b]. Pay what you owe, then sink the 8.\n\n[b]Heat[/b]: every scoring shot in a row adds +1 mult to the next. A miss puts it out.", Data.RED])
+
+	matches = MatchRow.new()
+	_put(matches, 356, HUD_Y)
+	Ui.tip(matches, func(): return ["Strokes", "The break is free. Pot two or more in one shot and you get the stroke back.", Data.RED])
+	charm_box = Control.new()
+	_put(charm_box, 600, HUD_Y)
+	hex_box = Control.new()
+	_put(hex_box, 1246, HUD_Y)
+
+	# spin and cue angle
+	Ui.block(self, Rect2(1424, HUD_Y, 480, 176), Data.CARD)
 	spin_w = SpinWidget.new()
-	spin_w.size_flags_horizontal = SIZE_SHRINK_CENTER
-	Rr.add_child(spin_w)
-	Rr.add_child(_head("POWER"))
-	power_bar = _bar(Data.BRASS)
-	power_bar.custom_minimum_size.y = 22
-	power_bar.max_value = 1.0
-	power_bar.step = 0.001
-	Rr.add_child(power_bar)
-	var menu := Ui.button("Menu  (Esc)", func(): main.show_pause(), 20)
-	Rr.add_child(menu)
+	_put(spin_w, 1424, HUD_Y)
+	Ui.tip(spin_w, func(): return ["Spin", "Drag the dot, or use [b]W A S D[/b]. Right-click to centre it.", Data.RED])
+	angle_w = AngleWidget.new()
+	_put(angle_w, 1616, HUD_Y)
+	Ui.tip(angle_w, func(): return ["Cue angle", "Drag the cue, or use [b]Q[/b] and [b]E[/b].\n\nRaised with side spin, the ball [b]curves[/b]. Raised and struck in the centre, it [b]jumps[/b].\n\nIt hits softer, and you see less of the line.", Data.RED])
+	var fr := Panel.new()
+	fr.add_theme_stylebox_override("panel", Ui.box(Color.TRANSPARENT, Data.INK, 4))
+	fr.size = Vector2(480, 176)
+	fr.mouse_filter = MOUSE_FILTER_IGNORE
+	_put(fr, 1424, HUD_Y)
+	Ui.block(self, Rect2(1614, HUD_Y, 4, 176), Data.INK)
 
-	# top centre
-	var top := Ui.hbox(16, BoxContainer.ALIGNMENT_CENTER)
-	add_child(top)
-	top.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
-	top.offset_left = 310
-	top.offset_right = -310
-	top.offset_top = 6
-	top.offset_bottom = 166
-	if rules.boss != "":
-		var b: Dictionary = Data.BOSSES[rules.boss]
-		portrait = Ui.image("res://assets/portraits/%s.png" % b.portrait, 168)
-		top.add_child(portrait)
-		var v := Ui.vbox(4, BoxContainer.ALIGNMENT_CENTER)
-		v.custom_minimum_size.x = 640
-		var nm2 := Ui.hbox(12)
-		nm2.add_child(Ui.label(b.name, 30, Data.BRASS, "limelight"))
-		nm2.add_child(Ui.label(b.title, 22, Data.DIM))
-		v.add_child(nm2)
-		v.add_child(Ui.wrap(b.rule, 21, 640, Color("f0a090")))
-		bubble = PanelContainer.new()
-		bubble.add_theme_stylebox_override("panel", Ui.box(Color("f3e6cb"), Color.TRANSPARENT, 0, 10, 10))
-		bubble.size_flags_horizontal = SIZE_SHRINK_BEGIN
-		bubble_text = Ui.wrap("", 23, 600, Data.INK)
-		bubble.add_child(bubble_text)
-		bubble.modulate.a = 0
-		v.add_child(bubble)
-		top.add_child(v)
-	else:
-		var v := Ui.vbox(0, BoxContainer.ALIGNMENT_CENTER)
-		var ly: Dictionary = Data.LAYOUTS[rules.door.layout]
-		v.add_child(Ui.label(ly.name, 34, Data.BRASS, "limelight", HORIZONTAL_ALIGNMENT_CENTER))
-		var t: String = ly.desc
-		if rules.door.mod != "none":
-			t += "  [b]%s[/b]: %s" % [Data.DOOR_MODS[rules.door.mod].name, Data.DOOR_MODS[rules.door.mod].desc]
-		v.add_child(Ui.wrap(t, 22, 900, Data.CREAM, true))
-		top.add_child(v)
-	l_hint = Ui.label("", 23, Data.CREAM, "barlow500", HORIZONTAL_ALIGNMENT_CENTER)
-	l_hint.add_theme_color_override("font_shadow_color", Color.BLACK)
-	add_child(l_hint)
-	l_hint.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
-	l_hint.offset_top = -52
-	l_hint.offset_bottom = -14
+	bubble = PanelContainer.new()
+	bubble.add_theme_stylebox_override("panel", Ui.box(Data.CARD, Data.INK, 4, 14))
+	bubble_text = Ui.wrap("", 24, 278, Data.INK, true)
+	bubble.add_child(bubble_text)
+	bubble.mouse_filter = MOUSE_FILTER_IGNORE
+	bubble.visible = false
+	_put(bubble, 18, 226)
+
+	hint = PanelContainer.new()
+	var hb := Ui.box(Data.CARD, Data.INK, 3, 5)
+	hb.content_margin_left = 14
+	hb.content_margin_right = 14
+	hint.add_theme_stylebox_override("panel", hb)
+	hint.mouse_filter = MOUSE_FILTER_IGNORE
+	l_hint = Ui.label("", 21, Data.INK, "barlow700", HORIZONTAL_ALIGNMENT_CENTER)
+	hint.add_child(l_hint)
+	add_child(hint)
 	popups = Control.new()
 	Ui.full(popups)
 	popups.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(popups)
-	l_banner = Ui.label("", 96, Data.BRASS, "limelight", HORIZONTAL_ALIGNMENT_CENTER)
-	l_banner.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l_banner.add_theme_constant_override("outline_size", 22)
-	l_banner.add_theme_color_override("font_outline_color", Color("0c0609"))
-	add_child(l_banner)
-	Ui.full(l_banner)
-	l_banner.modulate.a = 0
+	banner = PanelContainer.new()
+	l_banner = Ui.poster("", 150, Data.PAPER, HORIZONTAL_ALIGNMENT_CENTER)
+	banner.add_child(l_banner)
+	banner.mouse_filter = MOUSE_FILTER_IGNORE
+	banner.visible = false
+	add_child(banner)
 
 
-func _bar(col: Color) -> ProgressBar:
-	var p := ProgressBar.new()
-	p.show_percentage = false
-	p.add_theme_stylebox_override("background", Ui.box(Color("0a0508"), Color("4a3226"), 2, 4, 0))
-	p.add_theme_stylebox_override("fill", Ui.box(col, Color.TRANSPARENT, 0, 4, 0))
-	p.mouse_filter = MOUSE_FILTER_IGNORE
-	return p
+class Bill extends Control:
+	func _init() -> void:
+		size = Vector2(318, 176)
+	func _draw() -> void:
+		var p := PackedVector2Array([Vector2(2, 2), Vector2(316, 2)])
+		for i in 21:
+			p.append(Vector2(316 - i * 15.7, 174 if i % 2 == 0 else 164))
+		draw_colored_polygon(p, Data.CARD)
+		p.append(p[0])
+		draw_polyline(p, Data.INK, 4)
+		draw_line(Vector2(16, 92), Vector2(302, 92), Data.INK, 3)
+
+
+func _num(p: Control, y: float, fs: int) -> Label:
+	var l := Ui.poster("", fs, Data.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	p.add_child(l)
+	l.position = Vector2(100, y)
+	l.size = Vector2(202, 0)
+	return l
 
 
 func _refresh_all() -> void:
 	l_debt.text = _n(rules.debt)
 	l_score.text = _n(int(d_score))
-	l_score.add_theme_font_size_override("font_size", 78 if d_score < 100000 else 56)
-	bar.max_value = rules.debt
-	bar.value = minf(d_score, rules.debt)
 	var lv := d_score >= rules.debt
-	(bar.get_theme_stylebox("fill") as StyleBoxFlat).bg_color = Data.BRASS if lv else Data.RED
-	l_live.text = "THE 8 IS AWAKE. SINK IT." if lv else "Pay up, then sink the 8"
-	l_live.add_theme_color_override("font_color", Data.BRASS if lv else Data.DIM)
+	l_score.add_theme_color_override("font_color", Data.GREEN if lv else Data.INK)
 	view.set_awake(lv and rules.phase != TableRules.Phase.WON)
+	_show_heat()
 	_refresh_side()
 
 
+func _show_heat() -> void:
+	## Between shots the bottom line of the tab says what the next shot has going for it.
+	if d_score >= rules.debt:
+		l_what.text = "SINK THE 8"
+		l_shot.text = ""
+	else:
+		l_what.text = "HEAT" if rules.heat > 0 else "NEXT SHOT"
+		_fit_shot("+%d MULT" % rules.heat if rules.heat > 0 else "x 1")
+
+
+func _fit_shot(t: String) -> void:
+	l_shot.text = t
+	var room := 286.0 - l_what.get_theme_font("font").get_string_size(l_what.text, 0, -1, 36).x - 14.0
+	var fs := 62
+	while fs > 24 and l_shot.get_theme_font("font").get_string_size(t, 0, -1, fs).x > room:
+		fs -= 2
+	l_shot.add_theme_font_size_override("font_size", fs)
+	l_shot.position = Vector2(302 - room, 128 - fs * 0.6)
+	l_shot.size = Vector2(room, 0)
+
+
 func _refresh_side() -> void:
-	l_strokes.text = "BREAK" if rules.breaking else str(rules.strokes)
-	l_strokes.add_theme_color_override("font_color", Data.RED if rules.strokes <= 2 and not rules.breaking else Data.CREAM)
-	for c in pips.get_children():
-		c.queue_free()
-	for i in mini(rules.strokes, 14):
-		var r := ColorRect.new()
-		r.color = Color("5a9fd0") if rules.strokes > 2 else Data.RED
-		r.custom_minimum_size = Vector2(12, 14)
-		pips.add_child(r)
-	l_heat.text = "Heat  +%d mult" % rules.heat if rules.heat > 0 else "No heat"
-	heat_icon.modulate = Data.DIM if rules.heat == 0 else Color("ff9a3a").lerp(Color("ff3a1a"), clampf(rules.heat / 8.0, 0, 1))
-	if view.flame:
-		view.flame.emitting = rules.heat >= 3 and rules.sim.cue().active
+	matches.show_strokes(rules.strokes, rules.max_strokes, "FREE BREAK" if rules.breaking else ("%d STROKE%s" % [rules.strokes, "" if rules.strokes == 1 else "S"]))
+	view.heat = rules.heat
 	l_cash.text = "$%d" % Run.cash
 	for c in souls.get_children():
 		c.queue_free()
 	for i in maxi(Run.souls, 0):
-		souls.add_child(Ui.icon("candle-flame", 40, Color("ffcf7a")))
-	for c in left_grid.get_children():
-		c.queue_free()
-	for b in rules.sim.balls:
-		if b.active and b.num != 0 and b.num != 8:
-			var kind := b.kind
-			var ic := Ui.ball(b.num, kind, 33)
-			ic.mouse_filter = MOUSE_FILTER_STOP
-			Ui.tip(ic, func(): return [Data.KINDS[kind].name, Data.KINDS[kind].desc, Data.CREAM])
-			left_grid.add_child(ic)
-	for c in charm_grid.get_children():
+		souls.add_child(Candle.new())
+	for c in charm_box.get_children():
 		c.queue_free()
 	charm_nodes.clear()
-	for e in Run.charms:
-		var t := Ui.image("res://assets/icons/charm_%s.png" % e.id, 104)
-		t.mouse_filter = MOUSE_FILTER_STOP
-		Ui.tip(t, func(): return Ui.charm_tip(e.id, e))
-		charm_grid.add_child(t)
-		charm_nodes.append([e.id, t])
-	for c in hex_row.get_children():
+	for i in Run.MAX_CHARMS:
+		if i < Run.charms.size():
+			var e := Run.charms[i]
+			var m := Matchbox.new(e.id)
+			Ui.tip(m, func(): return Ui.charm_tip(e.id, e))
+			charm_box.add_child(m)
+			m.position = Vector2(i * 106, 0)
+			charm_nodes.append([e.id, m])
+		else:
+			var sl := EmptySlot.new(Vector2(96, 176))
+			charm_box.add_child(sl)
+			sl.position = Vector2(i * 106, 0)
+	for c in hex_box.get_children():
 		c.queue_free()
-	for i in Run.hexes.size():
-		var id := Run.hexes[i]
-		var b := TextureButton.new()
-		b.texture_normal = load("res://assets/icons/hex_%s.png" % id)
-		b.ignore_texture_size = true
-		b.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		b.custom_minimum_size = Vector2(72, 72)
-		b.pivot_offset = Vector2(36, 36)
-		b.mouse_entered.connect(func(): b.scale = Vector2.ONE * 1.12; Sfx.play("hover", -10))
-		b.mouse_exited.connect(func(): b.scale = Vector2.ONE)
-		Ui.tip(b, func(): return [Data.HEXES[id].name, Data.HEXES[id].desc, Data.VIOLET])
+	for i in Run.MAX_HEXES:
+		if i >= Run.hexes.size():
+			var sl := EmptySlot.new(Vector2(158, 54))
+			hex_box.add_child(sl)
+			sl.position = Vector2(0, i * 61)
+			continue
+		var b := hex_tag(Run.hexes[i], Vector2(158, 54), 26)
 		b.pressed.connect(_use_hex.bind(i))
-		hex_row.add_child(b)
+		hex_box.add_child(b)
+		b.position = Vector2(0, i * 61)
+
+
+## A hex, as a printed ticket you can press.
+static func hex_tag(id: String, sz: Vector2, fs: int) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = sz
+	b.size = sz
+	b.add_theme_stylebox_override("normal", Ui.box(Data.INK, Data.INK, 4, 0))
+	b.add_theme_stylebox_override("hover", Ui.box(Data.RED, Data.INK, 4, 0))
+	b.add_theme_stylebox_override("pressed", Ui.box(Data.RED, Data.INK, 4, 0))
+	var ic := Ui.icon(Data.HEXES[id].icon, sz.y - 12, Data.PAPER)
+	ic.position = Vector2(6, 6)
+	b.add_child(ic)
+	var t := Ui.poster(Data.HEXES[id].name, fs, Data.PAPER)
+	while fs > 14 and t.get_theme_font("font").get_string_size(t.text, 0, -1, fs).x > sz.x - sz.y - 8:
+		fs -= 1
+	t.add_theme_font_size_override("font_size", fs)
+	t.size = Vector2(sz.x - sz.y, sz.y)
+	t.position = Vector2(sz.y + 2, 0)
+	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	b.add_child(t)
+	b.mouse_entered.connect(func(): Sfx.play("hover", -10))
+	Ui.tip(b, func(): return [Data.HEXES[id].name, Data.HEXES[id].desc, Data.INK, "Hex: one use, at the table"])
+	return b
+
+
+class Candle extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(26, 40)
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		draw_rect(Rect2(5, 17, 16, 23), Data.INK)
+		draw_rect(Rect2(8, 20, 10, 17), Data.CARD)
+		draw_colored_polygon(PackedVector2Array([Vector2(13, -4), Vector2(18, 5), Vector2(17, 12), Vector2(13, 15), Vector2(9, 12), Vector2(8, 5)]), Data.RED)
+
+
+class EmptySlot extends Control:
+	func _init(sz: Vector2) -> void:
+		custom_minimum_size = sz
+		size = sz
+		mouse_filter = MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var r := Rect2(Vector2(2, 2), size - Vector2(4, 4))
+		var c := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+		for i in 4:
+			draw_dashed_line(c[i], c[(i + 1) % 4], Color(Data.INK, 0.6), 3, 9)
 
 
 static func _n(v: int) -> String:
@@ -383,14 +365,19 @@ func _wait(t: float) -> void:
 
 
 func _say(t: String) -> void:
-	if bubble == null:
-		return
-	bubble_text.text = t
-	bubble.modulate.a = 1
+	bubble_text.text = "[center]%s[/center]" % t
+	bubble.visible = true
+	bubble.size = Vector2.ZERO
 	bubble_text.visible_ratio = 0
-	var tw := create_tween()
-	tw.tween_property(bubble_text, "visible_ratio", 1.0, t.length() * 0.018)
-	Ui.punch(portrait, 1.07)
+	if bubble_tw:
+		bubble_tw.kill()
+	bubble_tw = create_tween()
+	bubble_tw.tween_property(bubble_text, "visible_ratio", 1.0, t.length() * 0.018)
+	bubble_tw.tween_interval(3.0 + t.length() * 0.03)
+	bubble_tw.tween_callback(func(): bubble.visible = false)
+	figure.pivot_offset = Vector2(180, 600)
+	figure.scale = Vector2(1.03, 1.03)
+	create_tween().tween_property(figure, "scale", Vector2.ONE, 0.25)
 
 
 func _taunt(kind: String) -> void:
@@ -400,43 +387,65 @@ func _taunt(kind: String) -> void:
 
 
 func _banner(t: String, col: Color, hold := 0.8) -> void:
-	l_banner.text = t
-	l_banner.add_theme_color_override("font_color", col)
-	l_banner.pivot_offset = l_banner.size / 2
-	l_banner.scale = Vector2(1.5, 1.5)
+	## A strip of poster pasted across the table.
+	l_banner.text = t.to_upper()
+	banner.add_theme_stylebox_override("panel", Ui.box(col, Data.INK, 8, 10))
+	banner.visible = true
+	banner.modulate.a = 1.0
+	banner.custom_minimum_size.x = 1100
+	banner.size = Vector2.ZERO
+	banner.reset_size()
+	banner.position = TableView.CENTER - banner.size / 2
+	banner.pivot_offset = banner.size / 2
+	banner.rotation = -0.05
+	banner.scale = Vector2(1.6, 1.6)
 	var tw := create_tween()
-	tw.tween_property(l_banner, "modulate:a", 1.0, 0.12)
-	tw.parallel().tween_property(l_banner, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(banner, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func(): view.shake = maxf(view.shake, 0.3))
 	tw.tween_interval(hold)
-	tw.tween_property(l_banner, "modulate:a", 0.0, 0.3)
+	tw.tween_property(banner, "modulate:a", 0.0, 0.18)
+	tw.tween_callback(func(): banner.visible = false)
 
 
-func _popup(t: String, at: Vector2, col: Color, size := 36) -> void:
-	var l := Ui.label(t, size, col, "barlow700", HORIZONTAL_ALIGNMENT_CENTER)
-	l.add_theme_constant_override("outline_size", 10)
-	l.add_theme_color_override("font_outline_color", Color("0c0609"))
-	popups.add_child(l)
-	l.reset_size()
-	var p := at - l.size / 2
-	p.x = clampf(p.x, 300, get_viewport_rect().size.x - 300 - l.size.x)
+func _popup(t: String, p: Vector2, col: Color, fs := 38) -> void:
+	## Little printed tags. The ink says what kind of number it is.
+	var tag := PanelContainer.new()
+	var light := col == Data.CARD
+	var sb := Ui.box(col, Data.INK, 4, 3)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	tag.add_theme_stylebox_override("panel", sb)
+	tag.mouse_filter = MOUSE_FILTER_IGNORE
+	tag.add_child(Ui.poster(t, fs, Data.INK if light else Data.PAPER, HORIZONTAL_ALIGNMENT_CENTER))
+	popups.add_child(tag)
+	tag.reset_size()
+	var q := p - tag.size / 2
+	q.x = clampf(q.x, 360, 1900 - tag.size.x)
 	# stack above anything already popping nearby
-	for o in popups.get_children():
-		if o != l and absf(o.position.y - p.y) < 34 and absf(o.position.x + o.size.x / 2 - at.x) < 180:
-			p.y = o.position.y - 38
-	p.y = maxf(p.y, 60)
-	l.position = p
-	Ui.punch(l, 1.5)
+	for i in 8:
+		var clash := false
+		for o: Control in popups.get_children():
+			if o != tag and Rect2(o.position, o.size).grow(3).intersects(Rect2(q, tag.size)):
+				q.y = o.position.y - tag.size.y - 4
+				clash = true
+		if not clash:
+			break
+	if q.y < 8:
+		q.y = p.y + 40
+	tag.position = q
+	tag.rotation = randf_range(-0.04, 0.04)
+	Ui.punch(tag, 1.35)
 	var tw := create_tween()
-	tw.tween_interval(0.7)
-	tw.tween_property(l, "modulate:a", 0.0, 0.35)
-	tw.parallel().tween_property(l, "position:y", p.y - 30, 0.35)
-	tw.tween_callback(l.queue_free)
+	tw.tween_interval(0.85)
+	tw.tween_property(tag, "modulate:a", 0.0, 0.2)
+	tw.tween_callback(tag.queue_free)
 
 
 # --- Input -----------------------------------------------------------------------------------
 
 func _to_aim() -> void:
 	fs_key = ""
+	probe_key = ""
 	power = 0
 	view.rebuild_things()
 	view.sync()
@@ -448,15 +457,23 @@ func _to_aim() -> void:
 	_hint()
 
 
+func _set_hint(t: String) -> void:
+	l_hint.text = t
+	hint.visible = t != ""
+	hint.size = Vector2.ZERO
+	hint.reset_size()
+	hint.position = Vector2(777 - hint.size.x / 2, 872 - hint.size.y / 2 - 14)     # between the pockets
+
+
 func _hint() -> void:
 	match state:
-		S.PLACE: l_hint.text = "Click to place the cue ball" + (" behind the line" if rules.breaking else "")
+		S.PLACE: _set_hint("Click to place the cue ball" + (" behind the line" if rules.breaking else ""))
 		S.AIM:
-			l_hint.text = "The break is free. Hold left mouse, pull back, let go.    Right-click: move the cue ball" if rules.breaking \
-				else "Hold left mouse and pull back to shoot    Wheel: fine aim    WASD: spin"
-		S.CHARGE: l_hint.text = "Release to shoot    Right-click to cancel"
-		S.ROLL: l_hint.text = "Hold Space to fast-forward"
-		_: l_hint.text = ""
+			_set_hint("Free break. Hold left mouse, pull back, let go.  Right-click: move ball" if rules.breaking \
+				else "Hold left mouse, pull back, let go.  Wheel: fine aim  WASD: spin  Q E: cue angle")
+		S.CHARGE: _set_hint("Release to shoot.  Right-click to cancel")
+		S.ROLL: _set_hint("Hold Space to fast-forward")
+		_: _set_hint("")
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -508,7 +525,7 @@ func _use_hex(i: int) -> void:
 	Run.hexes.remove_at(i)
 	Ui.hide_tip()
 	Sfx.play("heat", 0)
-	_popup(Data.HEXES[id].name.to_upper(), get_viewport_rect().size * Vector2(0.5, 0.4), Data.VIOLET, 48)
+	_popup(Data.HEXES[id].name, TableView.CENTER, Data.INK, 60)
 	if id == "rewind":
 		d_score = rules.score
 	if id == "graves":
@@ -517,7 +534,7 @@ func _use_hex(i: int) -> void:
 		Sfx.play("coin")
 	if id == "kick":
 		view.guide_clear()
-		view.cue_stick.visible = false
+		view.hide_cue()
 		view.shake = 1.5
 		Sfx.play("boom", -4)
 		state = S.ROLL
@@ -539,13 +556,18 @@ func _process(delta: float) -> void:
 	if rules == null:
 		return
 	speedup = Input.is_key_pressed(KEY_SPACE)
-	_clack_cd -= delta
 	if state in [S.AIM, S.CHARGE] and not main.busy():
 		var s := Vector2(
 			float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 			float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))
 		if s != Vector2.ZERO:
 			spin_w.set_spin(spin_w.spin + s * delta * 1.6)
+		var up := float(Input.is_physical_key_pressed(KEY_E)) - float(Input.is_physical_key_pressed(KEY_Q))
+		if up != 0.0:
+			angle_w.set_lift(angle_w.lift + up * delta * 55.0)
+	if angle_w.spin != spin_w.spin:
+		angle_w.spin = spin_w.spin
+		angle_w.queue_redraw()
 	match state:
 		S.PLACE:
 			var c := rules.sim.cue()
@@ -553,9 +575,9 @@ func _process(delta: float) -> void:
 			if rules.breaking:
 				p.x = minf(p.x, -rules.sim.hx * 0.5 - 0.01)
 			c.pos = p
-			view.cue_stick.visible = false
+			view.hide_cue()
 			view.guide_begin()
-			view.ring(p, PoolSim.R * 1.5, 0.08, Data.TEAL if rules.sim.is_free(p, c) else Data.RED)
+			view.ring(p, PoolSim.R * 1.6, 5.0, Data.PAPER if rules.sim.is_free(p, c) else Data.RED)
 			view.guide_end()
 		S.AIM, S.CHARGE:
 			_aim(delta)
@@ -564,11 +586,10 @@ func _process(delta: float) -> void:
 	if strike_t >= 0.0:
 		strike_t += delta
 		var back := lerpf(0.3 + power * 3.2, 0.0, clampf(strike_t / 0.07, 0, 1))
-		view.show_cue(rules.sim.cue().pos, aim, back, spin_w.spin)
+		view.show_cue(rules.sim.cue().pos, aim, back, spin_w.spin, angle_w.lift)
 		if strike_t >= 0.07:
 			strike_t = -1.0
 			_fire()
-	power_bar.value = power
 	view.sync(delta)
 
 
@@ -583,12 +604,12 @@ func _aim(delta: float) -> void:
 		if d.length() > 0.3:
 			aim = d.normalized()
 	else:
-		var sd := (view.to_screen(c.pos + aim * 3.0, 0.3) - view.to_screen(c.pos, 0.3)).normalized()
+		var sd := aim
 		power = clampf((press - mp).dot(sd) / 340.0, 0.0, 1.0)
 	var dir := _dir()
 	if Run.has("moonshine"):
 		sway += delta
-	view.show_cue(c.pos, dir, 0.3 + power * 3.2, spin_w.spin)
+	view.show_cue(c.pos, dir, 0.3 + power * 3.2, spin_w.spin, angle_w.lift)
 	_guide(dir)
 
 
@@ -601,12 +622,23 @@ func _dir() -> Vector2:
 
 func _guide(dir: Vector2) -> void:
 	view.guide_begin()
-	var sim := rules.sim
-	var c := sim.cue()
 	var reach := 17.0 * float(Data.CUES[Run.cue].aim)
 	if Run.has("lens"):
 		reach *= 2.0
-	var white := Color(1, 1, 1, 0.75)
+	if angle_w.lift > 3.0:
+		_guide_raised(dir, reach * (1.0 - 0.35 * angle_w.lift / 80.0))
+	else:
+		_guide_level(dir, reach)
+	if state == S.CHARGE:
+		view.dial(rules.sim.cue().pos, power)
+	if rules.foresight:
+		_foresight(dir)
+	view.guide_end()
+
+
+func _guide_level(dir: Vector2, reach: float) -> void:
+	var sim := rules.sim
+	var c := sim.cue()
 	var o := c.pos
 	var d := dir
 	var left := reach
@@ -614,50 +646,106 @@ func _guide(dir: Vector2) -> void:
 	for hop in 4:
 		var h := sim.trace(o, d, c)
 		var l := minf(h.t, left)
-		view.line(o + d * (PoolSim.R if first else 0.0), o + d * l, 0.07, white, Color(1, 1, 1, 0.75 if h.t < left else 0.0), 0.42)
+		view.line(o + d * (PoolSim.R if first else 0.0), o + d * l, 5.0, Data.PAPER, true)
 		left -= h.t
 		if left <= 0.0:
 			break
 		o += d * h.t
 		if h.kind == "ball":
-			var b: PoolSim.Ball = h.ball
-			var bad := b.num == 8 and not rules.live()
-			view.ring(o, PoolSim.R, 0.06, Data.RED if bad else white)
-			var n: Vector2 = -h.n
-			var cut := d.dot(n)
-			var ol := clampf(1.5 + 3.6 * cut, 1.0, 5.0) * (2.4 if reach > 20 else 1.0) * (0.75 if Run.cue in ["viper", "sledge"] else 1.0)
-			var col := Data.RED if bad else Data.BRASS
-			var ht := sim.trace(b.pos, n, b)
-			var e := minf(ol, ht.t)
-			view.line(b.pos + n * PoolSim.R, b.pos + n * e, 0.09, Color(col, 0.95), Color(col, 0.95 if ht.kind == "pocket" and ht.t < ol else 0.1))
-			if ht.kind == "pocket" and ht.t < ol:
-				view.ring(sim.pockets[ht.pocket], sim.pocket_r[ht.pocket] * 0.8, 0.1, Color(col, 0.9), 0.66)
-			var tan := d - n * cut
-			if tan.length() > 0.05:
-				view.line(o, o + tan.normalized() * tan.length() * 2.2, 0.05, Color(1, 1, 1, 0.4), Color(1, 1, 1, 0.0))
+			_guide_hit(o, d, h.ball, -h.n, reach)
 			break
 		elif h.kind == "rail":
 			d = d.bounce(h.n)
-			view.ring(o, PoolSim.R, 0.04, Color(1, 1, 1, 0.3))
+			view.ring(o, PoolSim.R, 3.0, Color(Data.PAPER, 0.5))
 		elif h.kind == "portal":
 			o = h.to + d * 0.75
 		elif h.kind == "pocket":
-			view.ring(sim.pockets[h.pocket], sim.pocket_r[h.pocket] * 0.8, 0.1, Data.RED, 0.66)
+			view.ring(sim.pockets[h.pocket], sim.pocket_r[h.pocket] * 0.8, 7.0, Data.RED)
 			break
 		first = false
-	if rules.foresight:
-		_foresight(dir)
-	view.guide_end()
+
+
+func _guide_hit(o: Vector2, d: Vector2, b: PoolSim.Ball, n: Vector2, reach: float) -> void:
+	## Where the cue ball will be, and where the ball it hits will go.
+	var sim := rules.sim
+	var bad := b.num == 8 and not rules.live()
+	view.ring(o, PoolSim.R, 4.0, Data.RED if bad else Data.PAPER)
+	var cut := maxf(d.dot(n), 0.0)
+	var ol := clampf(1.5 + 3.6 * cut, 1.0, 5.0) * (2.4 if reach > 20 else 1.0) * (0.75 if Run.cue in ["viper", "sledge"] else 1.0)
+	var ht := sim.trace(b.pos, n, b)
+	var e := minf(ol, ht.t)
+	view.line(b.pos + n * PoolSim.R, b.pos + n * e, 12.0, Data.PAPER)
+	view.line(b.pos + n * PoolSim.R, b.pos + n * e, 7.0, Data.INK if bad else Data.RED)
+	if ht.kind == "pocket" and ht.t < ol:
+		view.ring(sim.pockets[ht.pocket], sim.pocket_r[ht.pocket] * 0.8, 7.0, Data.RED if bad else Data.PAPER)
+	var tan := d - n * cut
+	if tan.length() > 0.05:
+		view.line(o, o + tan.normalized() * tan.length() * 2.2, 3.0, Color(Data.PAPER, 0.6))
+
+
+func _guide_raised(dir: Vector2, reach: float) -> void:
+	## A raised cue bends or lifts the ball, so follow it through the real physics.
+	var sim := rules.sim
+	var pw := power if state == S.CHARGE and power > 0.03 else last_power
+	var key := "%.4f %.3f %s %.1f %s" % [dir.angle(), pw, spin_w.spin, angle_w.lift, sim.cue().pos]
+	if key != probe_key:
+		probe_key = key
+		probe = sim.probe(dir, rules.shot_speed(pw, angle_w.lift), spin_w.spin * rules.spin_scale(), angle_w.lift, reach)
+	var pts: Array = probe.pts
+	var zs: Array = probe.zs
+	var run := PackedVector2Array([pts[0] + dir * PoolSim.R])
+	var i := 1
+	while i < pts.size():
+		if zs[i] > 0.02:
+			if run.size() > 1:
+				view.path(run, 5.0, Data.PAPER, true)
+			# in the air: its shadow on the cloth, and the hop drawn above it
+			var a := maxi(i - 1, 0)
+			var arc := PackedVector2Array()
+			var top := 0.0
+			while i < pts.size() and zs[i] > 0.02:
+				arc.append(pts[i] - Vector2(0, zs[i]))
+				top = maxf(top, zs[i])
+				i += 1
+			var e := mini(i, pts.size() - 1)
+			arc.insert(0, pts[a])
+			var landed: bool = i < pts.size() or not (probe.off or probe.ball)
+			if landed:
+				arc.append(pts[e])
+			if top > 0.12:
+				view.line(pts[a], pts[e], 10.0, Data.INK)
+				view.path(arc, 6.0, Data.PAPER)
+				var n: Vector2 = (pts[e] - pts[a]).normalized().orthogonal() * 0.34
+				if landed:
+					view.line(pts[e] - n, pts[e] + n, 6.0, Data.PAPER)
+			else:
+				view.line(pts[a], pts[e], 5.0, Data.PAPER)
+			run = PackedVector2Array([pts[e]])
+			i = e + 1
+		else:
+			run.append(pts[i])
+			i += 1
+	if run.size() > 1:
+		view.path(run, 5.0, Data.PAPER, true)
+	if probe.off:
+		view.ring(pts[-1], PoolSim.R * 1.6, 7.0, Data.RED)
+		view.line(pts[-1] - Vector2(0.4, 0.4), pts[-1] + Vector2(0.4, 0.4), 8.0, Data.RED)
+		view.line(pts[-1] - Vector2(-0.4, 0.4), pts[-1] + Vector2(-0.4, 0.4), 8.0, Data.RED)
+	elif probe.pocket >= 0:
+		view.ring(sim.pockets[probe.pocket], sim.pocket_r[probe.pocket] * 0.8, 7.0, Data.RED)
+	elif probe.ball:
+		var d: Vector2 = (pts[-1] - pts[-2]).normalized() if pts.size() > 1 else dir
+		_guide_hit(pts[-1], d, probe.ball, probe.n, reach)
 
 
 func _foresight(dir: Vector2) -> void:
 	## Runs a cloned simulation a little each frame and draws where everything goes.
-	var pw := power if state == S.CHARGE and power > 0.03 else 0.5
-	var key := "%.4f %.2f %s" % [dir.angle(), pw, spin_w.spin]
+	var pw := power if state == S.CHARGE and power > 0.03 else last_power
+	var key := "%.4f %.2f %s %.1f" % [dir.angle(), pw, spin_w.spin, angle_w.lift]
 	if key != fs_key:
 		fs_key = key
 		fs_sim = rules.sim.clone()
-		fs_sim.strike(dir, rules.speed_for(pw), spin_w.spin * rules.spin_scale())
+		fs_sim.strike(dir, rules.shot_speed(pw, angle_w.lift), spin_w.spin * rules.spin_scale(), angle_w.lift)
 		fs_paths = {}
 		for b in fs_sim.balls:
 			fs_paths[b.id] = [b.pos]
@@ -675,30 +763,28 @@ func _foresight(dir: Vector2) -> void:
 		var a: Array = fs_paths[b.id]
 		if a.size() < 2:
 			continue
-		var col := Color(1, 1, 1, 0.5) if b.num == 0 else Color(Data.VIOLET, 0.7)
+		var col := Data.PAPER if b.num == 0 else Data.INK
 		if not b.active:
-			col = Color(Data.RED if b.num in [0, 8] else Data.BRASS, 0.9)
-		for i in range(1, a.size()):
-			view.line(a[i - 1], a[i], 0.05, col, col, 0.0, 0.03)
+			col = Data.RED
+		view.path(PackedVector2Array(a), 4.0, Color(col, 0.85))
 		if b.active:
-			view.ring(a[-1], PoolSim.R, 0.05, col, 0.03)
+			view.ring(a[-1], PoolSim.R, 4.0, col)
 
 
 func _fire() -> void:
 	var d := _dir()
-	rules.shoot(d, power, spin_w.spin)
+	rules.shoot(d, power, spin_w.spin, angle_w.lift)
+	last_power = power
 	Sfx.play("strike", lerpf(-10, 2, power), lerpf(0.9, 1.15, power))
 	view.shake = power * 0.35
 	state = S.ROLL
 	_roll_time = 0
 	_acc = 0
-	d_pts = 0
-	d_mult = 0
-	l_pts.text = "0"
-	l_mult.text = "0"
+	l_what.text = "THIS SHOT"
+	_fit_shot("0")
 	_hint()
 	get_tree().create_timer(0.25).timeout.connect(func():
-		if is_instance_valid(view) and state != S.AIM: view.cue_stick.visible = false)
+		if is_instance_valid(view) and state not in [S.AIM, S.CHARGE]: view.hide_cue())
 
 
 func _roll(delta: float) -> void:
@@ -732,31 +818,40 @@ func _events() -> void:
 				if n <= 3 and v > 0.7:
 					Sfx.play("clack", clampf(linear_to_db(v / 26.0), -26, 1))
 				if v > 28:
-					view.burst(e.p, Color(1, 0.95, 0.8), 8, 5, 0.06, 0.35)
+					view.burst(e.p, Data.PAPER, 8, 5, 0.6, 0.35)
 					view.shake = maxf(view.shake, 0.25)
 			"rail", "gate", "pillar":
 				if v > 1.5:
 					Sfx.play("rail", clampf(linear_to_db(v / 24.0), -24, 0), 1.0 if e.t == "rail" else 1.5)
+			"land":
+				if v > 3.0:
+					Sfx.play("clack", clampf(linear_to_db(v / 20.0), -20, -2), 0.6)
+					view.burst(e.p, Data.PAPER, 8, 4, 0.7, 0.3)
+			"off":
+				Sfx.play("scratch", 0)
+				Sfx.play("rail", 0, 0.6)
+				view.burst(e.p, Data.RED, 30, 7)
+				view.shake = 0.8
 			"bumper":
 				Sfx.play("bumper", -3, 1.0 + randf() * 0.3)
 				view.bump_thing(e.at)
-				view.burst(e.p, Color("ff5a3a"), 14, 7)
+				view.burst(e.p, Data.RED, 14, 7)
 				view.shake = maxf(view.shake, 0.2)
 			"portal":
 				Sfx.play("portal", -4)
-				view.burst(e.p, Data.TEAL, 14, 5)
+				view.burst(e.p, Data.PAPER, 14, 5)
 			"boom":
 				Sfx.play("boom")
-				view.burst(e.p, Color("ff8a2a"), 60, 14, 0.2, 0.9)
-				view.shockwave(e.p, e.r, Color("ff9a4a"))
+				view.burst(e.p, Data.RED, 60, 14, 2.0, 0.9)
+				view.shockwave(e.p, e.r, Data.INK)
 				view.shake = 1.4
 			"twin":
 				Sfx.play("glass", -8, 1.5)
-				view.burst(e.p, Data.TEAL, 20, 6)
+				view.burst(e.p, Data.PAPER, 20, 6)
 			"zap":
 				Sfx.play("zap", -3)
-				view.burst(e.to, Color("8ad0ff"), 22, 8)
-				view.shockwave(e.to, 1.2, Color("8ad0ff"))
+				view.burst(e.to, Data.PAPER, 22, 8)
+				view.shockwave(e.to, 1.2, Data.PAPER)
 			"pot":
 				view.drop_ball(e.a, e.pocket)
 				Sfx.play("pocket", 1)
@@ -771,9 +866,9 @@ func _events() -> void:
 					slowmo = 0.7
 					view.shake = 0.6
 					Sfx.play("toll" if not rules.live() else "eight", -2)
-					view.burst(e.p, Data.BRASS if rules.live() else Data.RED, 60, 11, 0.16, 1.1)
+					view.burst(e.p, Data.INK, 60, 11, 1.6, 1.0)
 				else:
-					view.burst(e.p, Data.BRASS, 26, 8)
+					view.burst(e.p, Data.RED, 26, 8)
 					view.shake = maxf(view.shake, 0.3)
 	rules.sim.events.clear()
 
@@ -782,23 +877,24 @@ func _events() -> void:
 
 func _resolve() -> void:
 	state = S.PLAY
+	spin_w.set_spin(Vector2.ZERO)
+	angle_w.set_lift(0.0)
 	_hint()
-	view.cue_stick.visible = false
-	view.flame.emitting = false
+	view.hide_cue()
 	var r := rules.finish_shot()
 	if r.gained > 0:
 		await _play_beats(r)
 	elif not r.beats.is_empty():
 		for b in r.beats:
-			_popup(b.text, view.to_screen(b.pos) if b.has("pos") else size / 2, Data.BRASS)
+			_popup(b.text, view.to_screen(b.pos) if b.has("pos") else TableView.CENTER, Data.GREEN)
 			Sfx.play("coin", -4)
 	for t: String in r.notes:
-		_popup(t, size * Vector2(0.5, 0.42), Data.RED if t != "PARDONED" else Data.TEAL, 46)
+		_popup(t, TableView.CENTER, Data.RED if t != "PARDONED" else Data.GREEN, 54)
 		if "SHATTERS" in t:
 			Sfx.play("glass")
 		await _wait(0.55)
 	if r.scratch and not "PARDONED" in r.notes:
-		_banner("SCRATCH", Data.RED, 0.6)
+		_banner("Off the table" if r.off else "Scratch", Data.RED, 0.6)
 		_taunt("bad")
 		await _wait(0.9)
 	elif r.balls == 0 and r.eight == "":
@@ -806,7 +902,7 @@ func _resolve() -> void:
 	elif r.gained > 0 and r.gained > rules.debt * 0.12:
 		_taunt("good")
 	if r.refund > 0:
-		_popup("+%d STROKE%s" % [r.refund, "S" if r.refund > 1 else ""], size * Vector2(0.5, 0.5), Color("7ac0f0"), 44)
+		_popup("+%d STROKE%s" % [r.refund, "S" if r.refund > 1 else ""], TableView.CENTER, Data.GREEN, 54)
 		Sfx.play("mult", -4, 1.2)
 		await _wait(0.4)
 	if r.chopped >= 0:
@@ -814,34 +910,34 @@ func _resolve() -> void:
 		view.shake = 1.0
 		for b in rules.sim.balls:
 			if b.id == r.chopped:
-				view.burst(b.pos, Data.RED, 40, 8)
-				_popup("CHOP! THE %d IS GONE" % b.num, view.to_screen(b.pos), Data.RED, 44)
+				view.burst(b.pos, Data.INK, 40, 8)
+				_popup("CHOP! THE %d IS GONE" % b.num, view.to_screen(b.pos), Data.RED, 54)
 		view.sync()
 		await _wait(0.8)
 	match r.eight:
 		"golden":
-			_banner("8 ON THE BREAK!  +$8", Data.BRASS, 1.2)
+			_banner("8 on the break! +$8", Data.GREEN, 1.2)
 			Sfx.play("win", -4)
 			await _wait(1.6)
 		"early":
 			_banner("TOO SOON", Data.RED, 1.1)
 			Sfx.play("toll")
 			view.shake = 1.0
-			_popup("The 8 wasn't awake yet. -1 soul.", size * Vector2(0.5, 0.62), Data.CREAM, 34)
+			_popup("The 8 wasn't awake yet. -1 soul.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
 			await _wait(1.9)
 		"spoiled":
 			_banner("SPOILED", Data.RED, 1.0)
-			_popup("You can't scratch on the 8.", size * Vector2(0.5, 0.62), Data.CREAM, 34)
+			_popup("You can't scratch on the 8.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
 			await _wait(1.6)
 	_refresh_all()
 	if not r.was_live and rules.live() and rules.phase == TableRules.Phase.AIM:
 		view.sync()
 		Sfx.play("eight")
-		view.shockwave(rules.sim.eight().pos, 4.0, Data.BRASS)
-		_banner("THE 8 WAKES", Data.BRASS, 1.0)
+		view.shockwave(rules.sim.eight().pos, 4.0, Data.PAPER)
+		_banner("The 8 wakes", Data.INK, 1.0)
 		await _wait(1.5)
 	if r.rerack:
-		_banner("RE-RACK", Data.TEAL, 0.6)
+		_banner("Re-rack", Data.GREEN, 0.6)
 		Sfx.play("pocket")
 		view.sync()
 		await _wait(0.9)
@@ -853,7 +949,7 @@ func _resolve() -> void:
 	match rules.phase:
 		TableRules.Phase.AIM:
 			if rules.strokes == 1:
-				_popup("LAST STROKE", size * Vector2(0.5, 0.4), Data.RED, 50)
+				_popup("LAST STROKE", TableView.CENTER, Data.RED, 64)
 				Sfx.play("toll", -10, 1.4)
 			if rules.boss in ["shark", "scratch"]:
 				Sfx.play("chop", -14, 1.6)
@@ -862,8 +958,8 @@ func _resolve() -> void:
 			Sfx.play("win")
 			view.set_awake(false)
 			for i in 6:
-				view.burst(rules.sim.pockets[i], [Data.BRASS, Data.TEAL, Data.RED][i % 3], 50, 13, 0.14, 1.4)
-			_banner("DEBT PAID", Data.BRASS, 1.6)
+				view.burst(rules.sim.pockets[i], [Data.RED, Data.PAPER, Data.INK][i % 3], 50, 13, 1.4, 1.2)
+			_banner("Debt paid", Data.GREEN, 1.6)
 			if rules.boss != "":
 				_say(Data.BOSSES[rules.boss].lose)
 				await _wait(1.6)
@@ -872,7 +968,7 @@ func _resolve() -> void:
 		TableRules.Phase.ESCAPED:
 			Sfx.play("toll")
 			_banner("THE 8 GOT AWAY", Data.RED, 1.8)
-			_popup("The debt is paid, but he keeps a soul and the change.", size * Vector2(0.5, 0.63), Data.CREAM, 32)
+			_popup("The debt is paid, but he keeps a soul and the change.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
 			await _wait(2.6)
 			finished.emit(rules.phase)
 		TableRules.Phase.LOST:
@@ -886,61 +982,54 @@ func _resolve() -> void:
 func _play_beats(r: Dictionary) -> void:
 	var pts := 0.0
 	var mult := 1.0
-	l_pts.text = "0"
-	l_mult.text = "1"
 	var n: int = r.beats.size()
 	var step := clampf(3.4 / n, 0.1, 0.34)
 	var i := 0
 	var ordered: Array = r.beats.filter(func(b): return not b.has("x")) + r.beats.filter(func(b): return b.has("x"))
 	for b: Dictionary in ordered:
-		var at: Vector2 = size * Vector2(0.5, 0.45)
+		var p := TableView.CENTER
 		if b.has("pos"):
-			at = view.to_screen(b.pos)
+			p = view.to_screen(b.pos)
 		var pitch := 1.0 + minf(i, 16) * 0.055
 		if b.has("charm"):
 			for c in charm_nodes:
 				if c[0] == b.charm and is_instance_valid(c[1]):
-					Ui.punch(c[1], 1.3)
-		var col := Data.CREAM
+					Ui.punch(c[1], 1.25)
+					p = Vector2(c[1].global_position.x - global_position.x + 48, 800)
+		var col := Data.CARD
 		if b.has("pts"):
 			pts += b.pts
-			l_pts.text = _n(int(pts))
-			Ui.punch(l_pts, 1.3)
-			col = Color("8ac4ff")
 			Sfx.play("tick", -5, pitch)
 		elif b.has("mult"):
 			mult += b.mult
-			l_mult.text = _fmt(mult)
-			Ui.punch(l_mult, 1.3)
-			col = Color("ff8a6a")
+			col = Data.RED
 			Sfx.play("mult", -5, pitch)
 		elif b.has("x"):
 			mult *= b.x
-			l_mult.text = _fmt(mult)
-			Ui.punch(l_mult, 1.6)
-			col = Color("ffd24a")
+			col = Data.INK
 			view.shake = maxf(view.shake, 0.4)
 			Sfx.play("xmult", -3, 0.9 + i * 0.03)
 		elif b.has("cash"):
-			col = Data.BRASS
+			col = Data.GREEN
 			Sfx.play("coin", -4)
+		_fit_shot("%s x %s" % [_n(int(pts)), _fmt(mult)])
 		if b.text != "HEAT":
-			_popup(b.text, at, col, 40 if b.has("x") else 34)
+			_popup(b.text, p, col, 44 if b.has("x") else 38)
 		i += 1
 		await _wait(step)
-	l_mult.text = _fmt(r.mult)
+	_fit_shot("%s x %s" % [_n(r.pts), _fmt(r.mult)])
+	Ui.punch(l_shot, 1.3)
 	await _wait(0.12)
 	var big: bool = r.gained >= rules.debt * 0.4
-	_popup("+" + _n(r.gained), size * Vector2(0.5, 0.36), Data.BRASS, 110 if big else 72)
+	_popup("+" + _n(r.gained), TableView.CENTER, Data.RED, 170 if big else 110)
 	Sfx.play("slam", 0 if big else -5)
 	view.shake = maxf(view.shake, 1.0 if big else 0.35)
 	var tw := create_tween()
 	tw.tween_method(func(v: float):
 		d_score = v
-		l_score.text = _n(int(v))
-		bar.value = minf(v, rules.debt), d_score, float(rules.score), 0.45)
+		l_score.text = _n(int(v)), d_score, float(rules.score), 0.45)
 	Ui.punch(l_score, 1.3)
-	await _wait(0.6)
+	await _wait(0.75)
 	d_score = rules.score
 
 

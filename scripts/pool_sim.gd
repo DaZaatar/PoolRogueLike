@@ -12,6 +12,8 @@ const BALL_E := 0.95
 const RAIL_E := 0.76
 const MAX_SPEED := 62.0
 const STEP_DIST := 0.13
+const GRAVITY := 124.0      # 9.81 m/s^2 at this scale (a ball is 57 mm across)
+const RAIL_H := 0.42        # how high a ball must be to clear a cushion
 
 class Ball extends RefCounted:
 	var id := 0
@@ -22,6 +24,8 @@ class Ball extends RefCounted:
 	var w := Vector3.ZERO
 	var mass := 1.0
 	var active := true
+	var z := 0.0            # height above the cloth; only a jumping cue ball leaves it
+	var vz := 0.0
 	var basis := Basis()
 	var burning := false
 	var spent := false      # one-shot powers (bomb, twin) already used on this table
@@ -41,6 +45,7 @@ class Ball extends RefCounted:
 		b.mass = mass; b.active = active; b.basis = basis; b.burning = burning
 		b.spent = spent; b.deck_index = deck_index; b.start = start
 		b.rails = rails; b.bumps = bumps; b.portals = portals
+		b.z = z; b.vz = vz
 		b.hit_by_cue = hit_by_cue; b.portal_cd = portal_cd; b.peak_hit = peak_hit
 		return b
 
@@ -73,6 +78,11 @@ var moving := false
 var first_contact := -1
 var cue_rails_before := 0
 var eight_touched := false
+var masse := 0.0            # strength of the curve put on this shot
+var bend := 0.0             # how far the cue ball strayed from its line before contact
+var hopped := false         # the cue ball cleared something in the air before contact
+var off_table := false
+var _dir0 := Vector2.RIGHT
 var next_hit_explodes := false
 var siren := false
 var static_charm := false
@@ -132,8 +142,6 @@ func add_ball(num: int, kind: String, pos: Vector2, deck_index := -1) -> Ball:
 	b.pos = pos
 	b.deck_index = deck_index
 	b.mass = 2.4 if kind == "iron" else 1.0
-	# A pleasing resting orientation: number facing the camera, slightly varied.
-	b.basis = Basis.from_euler(Vector3(-1.15, 0, fmod(num * 1.7, 0.9) - 0.45))
 	balls.append(b)
 	return b
 
@@ -173,15 +181,21 @@ func clone() -> PoolSim:
 	return s
 
 
-func strike(dir: Vector2, speed: float, spin: Vector2) -> void:
-	## spin.x: side english (-1..1), spin.y: +1 follow, -1 draw.
+func strike(dir: Vector2, speed: float, spin: Vector2, lift := 0.0) -> void:
+	## spin.x: side english (-1..1), spin.y: +1 follow, -1 draw. lift: cue angle in degrees.
+	## A raised cue tips sidespin over, so the ball curves; struck near the centre, it jumps instead.
 	begin_shot()
 	var c := cue()
 	dir = dir.normalized()
+	_dir0 = dir
+	var up := sin(deg_to_rad(clampf(lift, 0.0, 80.0)))
 	c.vel = dir * speed
 	var roll := speed / R * 1.25 * spin.y
+	masse = clampf(spin.x * up * 2.5, -2.5, 2.5)
 	# rolling forward means w = (vz, *, -vx) / R
-	c.w = Vector3(dir.y * roll, -spin.x * speed / R * 0.9, -dir.x * roll)
+	c.w = Vector3(dir.y * roll, -spin.x * speed / R * 0.9, -dir.x * roll) + Vector3(dir.x, 0, dir.y) * masse * speed / R
+	if lift > 12.0:
+		c.vz = speed * up * 0.63 * clampf(1.0 - absf(spin.x) * 1.8, 0.0, 1.0)
 
 
 func begin_shot() -> void:
@@ -190,6 +204,10 @@ func begin_shot() -> void:
 	first_contact = -1
 	cue_rails_before = 0
 	eight_touched = false
+	masse = 0.0
+	bend = 0.0
+	hopped = false
+	off_table = false
 	zaps = 0
 	pots.clear()
 	for b in balls:
@@ -197,6 +215,8 @@ func begin_shot() -> void:
 		b.hit_by_cue = false
 		b.start = b.pos
 		b.portal_cd = 0.0
+		b.z = 0.0
+		b.vz = 0.0
 		b.peak_hit = 0.0
 
 
@@ -204,7 +224,7 @@ func max_speed() -> float:
 	var m := 0.0
 	for b in balls:
 		if b.active:
-			m = maxf(m, b.vel.length_squared())
+			m = maxf(m, b.vel.length_squared() + b.vz * b.vz)
 	return sqrt(m)
 
 
@@ -228,8 +248,13 @@ func _substep(h: float) -> void:
 			live.append(b)
 	var vmax := 0.0
 	for b in live:
-		if b.vel != Vector2.ZERO or b.w != Vector3.ZERO:
+		if b.z > 0.0 or b.vz > 0.0:
+			_fly(b, h)
+			any = true
+		elif b.vel != Vector2.ZERO or b.w != Vector3.ZERO:
 			_move(b, h)
+			if b.num == 0 and first_contact < 0 and masse != 0.0 and b.rails + b.portals == 0:
+				bend = maxf(bend, absf((b.pos - b.start).cross(_dir0)))
 			if b.vel != Vector2.ZERO:
 				any = true
 				vmax = maxf(vmax, absf(b.vel.x) + absf(b.vel.y))
@@ -248,16 +273,56 @@ func _substep(h: float) -> void:
 			var d := b.pos - a.pos
 			if d.x > 0.72 or d.x < -0.72 or d.y > 0.72 or d.y < -0.72:
 				continue
-			if d.length_squared() < D2:
-				_collide(a, b, d)
+			var dz := b.z - a.z
+			if d.length_squared() + dz * dz < D2:
+				if dz == 0.0:
+					_collide(a, b, d)
+				else:
+					_collide_air(a, b, Vector3(d.x, d.y, dz))
 	for b in live:
-		if b.vel != Vector2.ZERO:
+		if b.active and (b.vel != Vector2.ZERO or b.z > 0.0):
 			_statics(b, h)
 	if not _pending.is_empty():
 		balls.append_array(_pending)
 		_pending.clear()
 		any = true
 	moving = any
+
+
+func _fly(b: Ball, h: float) -> void:
+	b.vz -= GRAVITY * h
+	b.z += b.vz * h
+	b.pos += b.vel * h
+	if b.portal_cd > 0.0:
+		b.portal_cd -= h
+	if not quiet:
+		var wl := b.w.length()
+		if wl > 0.01:
+			b.basis = Basis(b.w / wl, wl * h) * b.basis
+	if b.num == 0 and first_contact < 0 and not hopped and b.z > 0.25:
+		for t in things:
+			if t.t in ["ice", "tar", "web"] and b.pos.distance_squared_to(t.p) < t.r * t.r:
+				hopped = true
+		for o in balls:
+			if o != b and o.active and o.pos.distance_squared_to(b.pos) < R * R:
+				hopped = true
+	if b.z <= 0.0:
+		if b.vz < -1.0:
+			_event({"t": "land", "p": b.pos, "v": -b.vz, "a": b.id})
+		b.z = 0.0
+		b.vz = -b.vz * 0.42 if b.vz < -6.0 else 0.0
+
+
+func _fall_off(b: Ball) -> void:
+	## Left the table through the air.
+	_event({"t": "off", "p": b.pos, "v": b.vel.length(), "a": b.id})
+	b.active = false
+	b.vel = Vector2.ZERO
+	b.w = Vector3.ZERO
+	b.z = 0.0
+	b.vz = 0.0
+	if b.num == 0:
+		off_table = true
 
 
 func _move(b: Ball, h: float) -> void:
@@ -330,6 +395,30 @@ func _move(b: Ball, h: float) -> void:
 			b.basis = Basis(b.w / wl, wl * h) * b.basis
 
 
+func _collide_air(a: Ball, b: Ball, d: Vector3) -> void:
+	## One ball is in the air: same impulse, along the true line of centres.
+	if (a.kind == "ghost" and b.num != 0) or (b.kind == "ghost" and a.num != 0):
+		return
+	var flat := Vector2(d.x, d.y)
+	var l := d.length()
+	var n := d / l
+	var va := Vector3(a.vel.x, a.vel.y, a.vz)
+	var vb := Vector3(b.vel.x, b.vel.y, b.vz)
+	var rel := (va - vb).dot(n)
+	# lift the upper ball clear of the overlap
+	var top := a if a.z > b.z else b
+	top.z += (2.0 * R - l) * absf(n.z)
+	if rel <= 0.0:
+		return
+	var j := (1.0 + BALL_E) * rel / (1.0 / a.mass + 1.0 / b.mass)
+	va -= n * j / a.mass
+	vb += n * j / b.mass
+	for x: Array in [[a, va], [b, vb]]:
+		x[0].vel = Vector2(x[1].x, x[1].y)
+		x[0].vz = x[1].z if x[0].z > 0.0 else 0.0   # the slate stops a grounded ball going down
+	_contact(a, b, flat.normalized() if flat.length() > 0.001 else Vector2.RIGHT, rel)
+
+
 func _collide(a: Ball, b: Ball, d: Vector2) -> void:
 	# Ghosts only feel the cue ball.
 	if (a.kind == "ghost" and b.num != 0) or (b.kind == "ghost" and a.num != 0):
@@ -347,6 +436,11 @@ func _collide(a: Ball, b: Ball, d: Vector2) -> void:
 	var j := (1.0 + e) * rel / im
 	a.vel -= n * j / a.mass
 	b.vel += n * j / b.mass
+	_contact(a, b, n, rel)
+
+
+func _contact(a: Ball, b: Ball, n: Vector2, rel: float) -> void:
+	## Everything that happens because two balls touched.
 	a.peak_hit = maxf(a.peak_hit, rel)
 	b.peak_hit = maxf(b.peak_hit, rel)
 	if a.num == 0 or b.num == 0:
@@ -419,6 +513,21 @@ func _bounce(b: Ball, n: Vector2, e: float, surf := Vector2.ZERO) -> float:
 
 
 func _statics(b: Ball, _h: float) -> void:
+	if b.z > 0.0:
+		var out := Vector2(absf(b.pos.x) - hx, absf(b.pos.y) - hy)
+		if maxf(out.x, out.y) > 1.6:
+			_fall_off(b)
+			return
+		if b.z >= RAIL_H:
+			_obstacles(b)
+			return
+		if maxf(out.x, out.y) > 0.35:
+			for i in pockets.size():
+				if not closed[i] and b.pos.distance_to(pockets[i]) < pocket_r[i]:
+					_pot(b, i)
+					return
+			_fall_off(b)
+			return
 	# pockets
 	for i in pockets.size():
 		var d := b.pos - pockets[i]
@@ -462,6 +571,10 @@ func _statics(b: Ball, _h: float) -> void:
 					if b.num == 0 and first_contact < 0:
 						cue_rails_before += 1
 				_event({"t": "rail", "p": b.pos, "v": sp, "a": b.id})
+	_obstacles(b)
+
+
+func _obstacles(b: Ball) -> void:
 	for th in things:
 		match th.t:
 			"bumper", "pillar":
@@ -480,7 +593,7 @@ func _statics(b: Ball, _h: float) -> void:
 							cue_rails_before += 1
 						_event({"t": th.t, "p": th.p + n * th.r, "v": sp, "a": b.id, "at": th.p})
 			"portal":
-				if b.portal_cd <= 0.0 and b.pos.distance_squared_to(th.p) < th.r * th.r:
+				if b.z < 0.2 and b.portal_cd <= 0.0 and b.pos.distance_squared_to(th.p) < th.r * th.r:
 					_event({"t": "portal", "p": th.p, "v": 1.0, "a": b.id})
 					b.pos = th.to
 					b.portal_cd = 0.6
@@ -534,6 +647,8 @@ func _nearest_open(p: Vector2) -> int:
 func _pot(b: Ball, i: int) -> void:
 	var speed := b.vel.length()
 	b.active = false
+	b.z = 0.0
+	b.vz = 0.0
 	pots.append({"ball": b, "pocket": i, "rails": b.rails, "bumps": b.bumps, "portals": b.portals,
 		"combo": not b.hit_by_cue and b.num != 0, "dist": b.start.distance_to(pockets[i]), "t": time})
 	b.vel = Vector2.ZERO
@@ -609,6 +724,49 @@ func _ray_circle(o: Vector2, d: Vector2, c: Vector2, r: float) -> float:
 		return INF
 	var t := -b - sqrt(disc)
 	return t if t >= 0.0 else INF
+
+
+func probe(dir: Vector2, speed: float, spin: Vector2, lift: float, reach: float) -> Dictionary:
+	## Follows only the cue ball through the real physics until it touches a ball.
+	## Returns {pts, zs, ball (or null), n, pocket (-1 if none), off}
+	var s := clone()
+	var c := s.cue()
+	s.balls.assign([c])
+	s.strike(dir, speed, spin, lift)
+	var out := {"pts": [c.pos], "zs": [0.0], "ball": null, "n": Vector2.ZERO, "pocket": -1, "off": false}
+	var gone := 0.0
+	var last := c.pos
+	for i in 420:
+		s.advance(1.0 / 240.0)
+		if not c.active:
+			out.off = s.off_table
+			if not s.pots.is_empty():
+				out.pocket = s.pots[0].pocket
+				out.pts.append(pockets[out.pocket])
+				out.zs.append(0.0)
+			break
+		for b in balls:
+			if b.num == 0 or not b.active:
+				continue
+			var d := b.pos - c.pos
+			if d.length_squared() + c.z * c.z < 4.0 * R * R:
+				# step back to the moment of contact
+				var v := c.vel.normalized()
+				if c.z == 0.0 and v != Vector2.ZERO:
+					var t := _ray_circle(c.pos - v * 1.2, v, b.pos, 2.0 * R)
+					if t < 1.3:
+						c.pos += v * (t - 1.2)
+				out.ball = b
+				out.n = (b.pos - c.pos).normalized()
+				break
+		if out.ball or c.pos.distance_squared_to(out.pts[-1]) > 0.02:
+			gone += c.pos.distance_to(last)
+			last = c.pos
+			out.pts.append(c.pos)
+			out.zs.append(c.z)
+		if out.ball or not s.moving or gone > reach:
+			break
+	return out
 
 
 func trace(o: Vector2, d: Vector2, ignore: Ball) -> Dictionary:

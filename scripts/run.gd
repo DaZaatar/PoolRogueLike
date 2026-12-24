@@ -59,21 +59,6 @@ func start(cue_id: String, stake_level := 0, seed_v := 0) -> void:
 	Save.write()
 
 
-func start_demo() -> void:
-	## Throwaway state for the title screen's table; touches no saved stats.
-	rng.randomize()
-	cue = Save.s.last_cue
-	floor_i = 0
-	charms = []
-	rack = []
-	var kinds := ["gold", "ember", "frost", "echo", "twin", "blood", "lode"]
-	for n in range(1, 16):
-		if n != 8:
-			rack.append({"num": n, "kind": kinds[n / 2 % 7] if n % 2 else "plain"})
-	bonus_strokes = 0
-	debt_mult = 1.0
-
-
 func act() -> int:
 	@warning_ignore("integer_division")
 	return floor_i / 3

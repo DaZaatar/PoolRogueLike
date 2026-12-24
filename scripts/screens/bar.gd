@@ -3,7 +3,7 @@ extends Control
 ## The shop.
 
 var main: Node
-var rows: VBoxContainer
+var shelf: Control
 var stock := []      # {type, id, price, sold}
 var rerolls := 0
 var soul_sold := false
@@ -18,46 +18,38 @@ func _init(m: Node) -> void:
 
 func _ready() -> void:
 	Ui.full(self)
-	add_child(Ui.backdrop(Color("7a4a1a"), 0.84))
-	var keep := Ui.image("res://assets/portraits/barkeep.png", 620)
+	Ui.sheet(self)
+	var keep := Ui.figure("barkeep", 720)
 	add_child(keep)
-	keep.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
-	keep.offset_left = -20
-	keep.offset_right = 560
-	keep.offset_top = -590
-	keep.offset_bottom = 30
+	keep.position = Vector2(14, 366)
 	add_child(RunBar.new(main))
-	var v := Ui.vbox(16)
-	add_child(v)
-	v.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	v.offset_left = 550
-	v.offset_right = -50
-	v.offset_top = 122
-	v.offset_bottom = -26
-	var side := Ui.vbox(10)
-	add_child(side)
-	side.position = Vector2(50, 130)
-	side.add_child(Ui.label("The Bar", 68, Data.BRASS, "limelight"))
+	var h := Ui.script("The Bar", 130)
+	add_child(h)
+	h.position = Vector2(40, 84)
 	var bub := PanelContainer.new()
-	bub.add_theme_stylebox_override("panel", Ui.box(Color("f3e6cb"), Color.TRANSPARENT, 0, 12, 18))
-	quip = Ui.wrap(Data.BARKEEP[randi() % Data.BARKEEP.size()], 26, 420, Data.INK)
+	bub.add_theme_stylebox_override("panel", Ui.box(Data.CARD, Data.INK, 5, 16))
+	quip = Ui.wrap(Data.BARKEEP[randi() % Data.BARKEEP.size()], 29, 370)
 	quip.visible_ratio = 0
 	create_tween().tween_property(quip, "visible_ratio", 1.0, 1.2).set_delay(0.5)
 	bub.add_child(quip)
-	side.add_child(bub)
-	rows = Ui.vbox(16)
-	rows.size_flags_vertical = SIZE_EXPAND_FILL
-	v.add_child(rows)
+	add_child(bub)
+	bub.position = Vector2(34, 252)
+	shelf = Control.new()
+	shelf.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(shelf)
+	shelf.position = Vector2(492, 116)
+	reroll_btn = Ui.button("", _reroll, 40)
+	soul_btn = Ui.button("", _soul, 40)
 	var foot := Ui.hbox(16)
-	v.add_child(foot)
-	reroll_btn = Ui.button("", _reroll, 26)
+	add_child(foot)
+	foot.position = Vector2(492, 994)
+	foot.size = Vector2(1388, 66)
 	foot.add_child(reroll_btn)
-	soul_btn = Ui.button("", _soul, 26)
 	foot.add_child(soul_btn)
 	var sp := Control.new()
 	sp.size_flags_horizontal = SIZE_EXPAND_FILL
 	foot.add_child(sp)
-	foot.add_child(Ui.button("Go deeper", main.doors, 34))
+	foot.add_child(Ui.button("Go deeper", main.doors, 48, true))
 	_stock()
 	_show(true)
 	Run.changed.connect(_refresh)
@@ -83,31 +75,28 @@ func _stock() -> void:
 
 
 func _show(animate := false) -> void:
-	for c in rows.get_children():
+	for c in shelf.get_children():
 		c.queue_free()
-	var a := Ui.hbox(18)
-	var b := Ui.hbox(18)
-	rows.add_child(a)
-	rows.add_child(b)
 	for i in stock.size():
 		var s: Dictionary = stock[i]
 		var card: Card
-		var opt := {"w": 300, "h": 398, "foot": "$%d" % Run.price(s.price)} if s.type == "charm" else {"w": 300, "h": 372, "foot": "$%d" % Run.price(s.price)}
-		if s.type == "charm":
+		var up: bool = s.type == "charm"
+		var opt := {"w": 450.0 if up else 334.0, "h": 420.0, "block": 178.0, "ts": 48 if up else 42, "ds": 27 if up else 24, "fs": 50, "foot": "$%d" % Run.price(s.price)}
+		if up:
 			var d: Dictionary = Data.CHARMS[s.id]
-			card = Card.make(Ui.image("res://assets/icons/charm_%s.png" % s.id, 140), d.name, d.desc, Data.charm_color(s.id), _buy.bind(i), opt)
+			card = Card.make(Ui.icon(d.icon, 146, Data.PAPER), d.name, d.desc, Data.charm_color(s.id), _buy.bind(i), opt)
 		elif s.type == "ball":
 			var d: Dictionary = Data.KINDS[s.id]
-			opt.tag = "BALL FINISH"
-			card = Card.make(Ui.ball(3, s.id, 108), d.name, d.desc, Data.RARITY[d.rarity].color, _buy.bind(i), opt)
+			card = Card.make(Ui.ball(3, s.id, 150), d.name + " ball", d.desc, Data.GREEN, _buy.bind(i), opt)
 		else:
 			var d: Dictionary = Data.HEXES[s.id]
-			opt.tag = "HEX"
-			card = Card.make(Ui.image("res://assets/icons/hex_%s.png" % s.id, 108), d.name, d.desc, Data.VIOLET, _buy.bind(i), opt)
-		(a if s.type == "charm" else b).add_child(card)
+			opt.tag = "Hex: one use"
+			card = Card.make(Ui.icon(d.icon, 116, Data.PAPER), d.name, d.desc, Data.INK, _buy.bind(i), opt)
+		shelf.add_child(card)
+		card.position = Vector2(i * 469, 0) if up else Vector2((i - 3) * 351.3, 436)
 		s.card = card
 		if animate:
-			Ui.pop(card, 0.1 + i * 0.05)
+			Ui.pop(card, 0.05 + i * 0.04)
 	_refresh()
 
 
@@ -120,10 +109,10 @@ func _refresh() -> void:
 		else:
 			var p := Run.price(s.price)
 			c.price_label.text = "$%d" % p
-			c.price_label.add_theme_color_override("font_color", Data.BRASS if Run.cash >= p else Data.RED)
-	reroll_btn.text = "New stock  $%d" % (Run.price(2) + rerolls)
+			c.price_label.add_theme_color_override("font_color", Data.INK if Run.cash >= p else Data.RED)
+	reroll_btn.text = "NEW STOCK  $%d" % (Run.price(2) + rerolls)
 	reroll_btn.disabled = Run.cash < Run.price(2) + rerolls
-	soul_btn.text = "Buy back a soul  $%d" % Run.price(12) if not soul_sold else "One soul per visit"
+	soul_btn.text = "BUY BACK A SOUL  $%d" % Run.price(12) if not soul_sold else "ONE SOUL PER VISIT"
 	soul_btn.disabled = soul_sold or Run.cash < Run.price(12) or Run.souls >= Run.MAX_SOULS
 
 

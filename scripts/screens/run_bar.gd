@@ -1,5 +1,5 @@
 class_name RunBar
-extends PanelContainer
+extends Control
 ## Strip along the top of between-table screens: souls, cash, charms, hexes, rack.
 
 var main: Node
@@ -11,27 +11,31 @@ func _init(m: Node) -> void:
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
-	offset_left = 24
-	offset_right = -24
-	offset_top = 14
-	add_theme_stylebox_override("panel", Ui.box(Color("140a0ee6"), Color("5a3d28"), 2, 8, 8))
-	row = Ui.hbox(8)
-	row.custom_minimum_size.y = 74
+	size = Vector2(1920, 96)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	Ui.block(self, Rect2(0, 0, 1920, 90), Data.CARD)
+	Ui.block(self, Rect2(0, 90, 1920, 6), Data.INK)
+	row = Ui.hbox(7)
+	row.position = Vector2(24, 0)
+	row.size = Vector2(1872, 90)
 	add_child(row)
 	refresh()
 	Run.changed.connect(refresh)
+
+
+func _mid(c: Control) -> void:
+	c.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(c)
 
 
 func refresh() -> void:
 	for c in row.get_children():
 		c.queue_free()
 	for i in Run.souls:
-		row.add_child(Ui.icon("candle-flame", 36, Color("ffcf7a")))
-	row.add_child(Ui.label("  $%d  " % Run.cash, 48, Data.BRASS, "bebas"))
+		_mid(TableScreen.Candle.new())
+	_mid(Ui.poster(" $%d  " % Run.cash, 58, Data.RED))
 	for e in Run.charms:
-		var t := Ui.image("res://assets/icons/charm_%s.png" % e.id, 68)
-		t.mouse_filter = MOUSE_FILTER_STOP
+		var t := Matchbox.new(e.id, Vector2(66, 72), false)
 		t.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		Ui.tip(t, func(): return Ui.charm_tip(e.id, e, "Right-click to sell for $%d" % Run.sell_price(e.id)))
 		t.gui_input.connect(func(ev: InputEvent):
@@ -40,30 +44,26 @@ func refresh() -> void:
 				if i >= 0:
 					Sfx.play("coin", -3)
 					Run.sell_charm(i))
-		row.add_child(t)
+		_mid(t)
 	for i in Run.MAX_CHARMS - Run.charms.size():
-		var s := Panel.new()
-		s.custom_minimum_size = Vector2(60, 60)
-		s.size_flags_vertical = SIZE_SHRINK_CENTER
-		s.add_theme_stylebox_override("panel", Ui.box(Color("0c0609"), Color("3a2a26"), 2, 33, 0))
-		s.mouse_filter = MOUSE_FILTER_IGNORE
-		row.add_child(s)
+		_mid(TableScreen.EmptySlot.new(Vector2(66, 72)))
 	var gap := Control.new()
-	gap.custom_minimum_size.x = 8
+	gap.custom_minimum_size.x = 10
 	row.add_child(gap)
-	for id in Run.hexes:
-		var t := Ui.image("res://assets/icons/hex_%s.png" % id, 56)
-		t.mouse_filter = MOUSE_FILTER_STOP
-		Ui.tip(t, func(): return [Data.HEXES[id].name, Data.HEXES[id].desc, Data.VIOLET, "Hex: used at the table"])
-		row.add_child(t)
+	for i in Run.MAX_HEXES:
+		if i < Run.hexes.size():
+			_mid(TableScreen.hex_tag(Run.hexes[i], Vector2(150, 50), 24))
+		else:
+			_mid(TableScreen.EmptySlot.new(Vector2(150, 50)))
 	var sp := Control.new()
 	sp.size_flags_horizontal = SIZE_EXPAND_FILL
 	sp.mouse_filter = MOUSE_FILTER_IGNORE
 	row.add_child(sp)
+	var balls := Ui.hbox(-5)
 	for r in Run.rack:
-		var b := Ui.ball(r.num, r.kind, 36)
-		b.size_flags_vertical = SIZE_SHRINK_CENTER
+		var b := Ui.ball(r.num, r.kind, 46)
 		b.mouse_filter = MOUSE_FILTER_STOP
-		Ui.tip(b, func(): return ["%d ball, %s" % [r.num, Data.KINDS[r.kind].name], Data.KINDS[r.kind].desc, Data.CREAM, "Worth %d points" % (10 + r.num)])
-		row.add_child(b)
-	row.add_child(Ui.button("Menu", main.show_pause, 20))
+		Ui.tip(b, func(): return ["%d ball, %s" % [r.num, Data.KINDS[r.kind].name], Data.KINDS[r.kind].desc, Data.INK, "Worth %d points" % (10 + r.num)])
+		balls.add_child(b)
+	_mid(balls)
+	_mid(Ui.button("Menu", main.show_pause, 28))
