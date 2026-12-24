@@ -34,13 +34,16 @@ func _ready() -> void:
 		l.position = Vector2(866, y)
 		y += 122
 	Ui.block(self, Rect2(866, 652, 1010, 8), Data.INK)
-	var sub := Ui.label("You died owing the Devil. He plays pool. So do you.", 34, Data.INK, "barlow700")
+	var sub := Ui.label("You died owing the Devil. He plays pool. So do you." if Story.remembered() < 12 else "You had it straight in. You'd do it again.", 34, Data.INK, "barlow700")
 	add_child(sub)
 	sub.position = Vector2(866, 672)
 	var items := []
 	if Run.has_save():
 		items.append(["Continue", main.resume_run])
-	items.append_array([["New run", main.choose_cue], ["How to play", main.show_help], ["Settings", main.show_pause], ["Quit", func(): get_tree().quit()]])
+	items.append(["New run", main.choose_cue])
+	if not Save.s.bosses.is_empty():
+		items.append(["That night", main.night])
+	items.append_array([["How to play", main.show_help], ["Settings", main.show_pause], ["Quit", func(): get_tree().quit()]])
 	var g := GridContainer.new()
 	g.columns = 3 if items.size() > 4 else 2
 	g.add_theme_constant_override("h_separation", 18)

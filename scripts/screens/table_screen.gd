@@ -85,14 +85,16 @@ func _intro() -> void:
 	await _wait(0.5)
 	if rules.boss != "":
 		var b: Dictionary = Data.BOSSES[rules.boss]
-		_say(b.intro[0])
-		_banner(b.name, Data.RED, 1.6)
-		await _wait(2.6)
-		_say(b.intro[1])
+		_banner(b.name, Data.RED, 1.2)
+		await _wait(1.2)
+		if Run.tries > 0:
+			_say(Story.BOSS[rules.boss].retry)
 	else:
 		_banner(Data.LAYOUTS[rules.door.layout].name, Data.INK, 1.0)
 		await _wait(0.9)
-		if randf() < 0.6:
+		if Run.floor_i == 0 and Run.tries == 0 and Save.s.last_run != "none":
+			_say(Story.GOSSIP[Save.s.last_run])
+		elif randf() < 0.6:
 			_say(Data.BARKEEP[randi() % Data.BARKEEP.size()])
 	if not Save.s.seen_help:
 		Save.s.seen_help = true
@@ -960,9 +962,6 @@ func _resolve() -> void:
 			for i in 6:
 				view.burst(rules.sim.pockets[i], [Data.RED, Data.PAPER, Data.INK][i % 3], 50, 13, 1.4, 1.2)
 			_banner("Debt paid", Data.GREEN, 1.6)
-			if rules.boss != "":
-				_say(Data.BOSSES[rules.boss].lose)
-				await _wait(1.6)
 			await _wait(2.2)
 			finished.emit(rules.phase)
 		TableRules.Phase.ESCAPED:

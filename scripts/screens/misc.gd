@@ -5,14 +5,14 @@ extends Control
 var a: Array
 
 
-func _init(m: Node, title: String, text: String, btn: String, cb: Callable) -> void:
-	a = [m, title, text, btn, cb]
+func _init(m: Node, title: String, text: String, btn: String, cb: Callable, fig := "scratch") -> void:
+	a = [m, title, text, btn, cb, fig]
 
 
 func _ready() -> void:
 	Ui.full(self)
 	Ui.sheet(self)
-	var f := Ui.figure("scratch", 1000)
+	var f := Ui.figure(a[5], 1000)
 	add_child(f)
 	f.position = Vector2(60, 90)
 	var v := Ui.vbox(34)

@@ -3,28 +3,74 @@ extends Control
 
 var main: Node
 var won: bool
+var by := ""
 
 
-func _init(m: Node, w: bool) -> void:
+func _init(m: Node, w: bool, killer := "") -> void:
 	main = m
+	by = killer
 	won = w
 
 
 func _ready() -> void:
 	Ui.full(self)
-	Ui.sheet(self)
-	Ui.block(self, Rect2(40, 44, 690, 1036), Data.GREEN if won else Data.INK)
-	Ui.block(self, Rect2(54, 58, 662, 1022), Data.PAPER)
-	var f := Ui.figure("barkeep" if won else "scratch", 990)
-	add_child(f)
-	f.position = Vector2(88, 90)
 	Sfx.play("win" if won else "lose")
+	if won:
+		_story()
+	else:
+		_tally()
+
+
+## How you got out, which depends on the cue you brought.
+func _story() -> void:
+	Ui.sheet(self)
+	var d: Dictionary = Story.ENDINGS[Run.cue]
+	_print()
+	var t := Ui.script(d.name, 128, Data.GREEN)
+	add_child(t)
+	while Ui.font("yellowtail").get_string_size(d.name, 0, -1, t.get_theme_font_size("font_size")).x > 1060:
+		t.add_theme_font_size_override("font_size", t.get_theme_font_size("font_size") - 4)
+	t.position = Vector2(790, 40)
+	Ui.block(self, Rect2(790, 214, 1070, 7), Data.INK)
+	var v := Ui.vbox(26)
+	add_child(v)
+	v.position = Vector2(790, 250)
+	for k in d.text.size():
+		var p := Ui.wrap(d.text[k], 40, 1070)
+		v.add_child(p)
+		p.modulate.a = 0
+		create_tween().tween_property(p, "modulate:a", 1.0, 0.5).set_delay(0.5 + k * 1.6)
+	var n := Ui.poster("Way out %d of %d" % [Save.s.endings.size(), Story.ENDINGS.size()], 40, Data.DIM)
+	add_child(n)
+	n.position = Vector2(1240, 988)
+	var b := Ui.button("The tally", func():
+		for c in get_children():
+			remove_child(c)
+			c.queue_free()
+		_tally(), 54, true)
+	add_child(b)
+	b.position = Vector2(790, 974)
+
+
+func _print() -> void:
+	Ui.block(self, Rect2(40, 34, 674, 1012), Data.INK)
+	var im := Ui.image("res://assets/endings/%s.png" % Run.cue, Vector2(658, 996))
+	im.stretch_mode = TextureRect.STRETCH_SCALE
+	add_child(im)
+	im.position = Vector2(48, 42)
+
+
+func _tally() -> void:
+	Ui.sheet(self)
+	if won:
+		_print()
+	else:
+		_frame()
 	var v := Ui.vbox(12)
 	add_child(v)
 	v.position = Vector2(790, 20)
 	v.add_child(Ui.script("Soul recovered" if won else "He keeps it", 150, Data.GREEN if won else Data.RED))
-	v.add_child(Ui.wrap("The barkeep slides your soul across the counter in a paper bag. It's lighter than you remember. \"Door's that way,\" he says. \"You'll be back. You all play one more.\"" if won
-		else "Old Scratch chalks his cue and doesn't look up. \"Same time tomorrow?\" There's no tomorrow here. There's always another rack.", 34, 1070))
+	v.add_child(Ui.wrap("One soul, paid in full." if won else (Story.BOSS[by].death if by else Story.DEATH), 34, 1070))
 	v.add_child(Ui.rule(7))
 	var g := GridContainer.new()
 	g.columns = 2
@@ -60,3 +106,11 @@ func _ready() -> void:
 	b.add_child(Ui.button("Title", main.title, 54))
 	add_child(b)
 	b.position = Vector2(790, 974)
+
+
+func _frame() -> void:
+	Ui.block(self, Rect2(40, 44, 690, 1036), Data.INK)
+	Ui.block(self, Rect2(54, 58, 662, 1022), Data.PAPER)
+	var f := Ui.figure(Data.BOSSES[by].portrait if by else "scratch", 990)
+	add_child(f)
+	f.position = Vector2(88, 90)

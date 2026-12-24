@@ -28,7 +28,7 @@ func _ready() -> void:
 	h.position = Vector2(40, 84)
 	var bub := PanelContainer.new()
 	bub.add_theme_stylebox_override("panel", Ui.box(Data.CARD, Data.INK, 5, 16))
-	quip = Ui.wrap(Data.BARKEEP[randi() % Data.BARKEEP.size()], 29, 370)
+	quip = Ui.wrap(Story.bar_line(), 28, 370)
 	quip.visible_ratio = 0
 	create_tween().tween_property(quip, "visible_ratio", 1.0, 1.2).set_delay(0.5)
 	bub.add_child(quip)

@@ -87,6 +87,9 @@ func _boss() -> void:
 		nm.add_theme_font_size_override("font_size", nm.get_theme_font_size("font_size") - 4)
 	v.add_child(nm)
 	v.add_child(Ui.poster(b.title, 64))
+	var tally := Story.score_line(ds[0].boss)
+	if tally:
+		v.add_child(Ui.label(tally, 34, Data.GREEN, "barlow700"))
 	v.add_child(Ui.wrap(b.rule, 42, 1100))
 	v.add_child(Ui.poster("Debt %s" % TableScreen._n(Run.door_debt(ds[0])), 170, Data.RED))
 	v.add_child(Ui.wrap("Pays [b]$%d[/b] and a choice of better charms." % Run.door_cash(ds[0]), 34, 1100))

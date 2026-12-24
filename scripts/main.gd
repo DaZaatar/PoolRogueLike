@@ -146,7 +146,12 @@ func resume_run() -> void:
 		doors(d)
 
 
+func night() -> void:
+	go(func(): return NightScreen.new(self))
+
+
 func doors(saved: Array = []) -> void:
+	Run.tries = 0
 	go(func():
 		Sfx.music("bar")
 		var ds: Array = saved if not saved.is_empty() else Run.roll_doors()
@@ -156,6 +161,16 @@ func doors(saved: Array = []) -> void:
 
 func play_table(d: Dictionary) -> void:
 	door = d
+	if d.boss != "" and Run.tries == 0:
+		var talk := Story.meeting(d.boss)
+		go(func():
+			Sfx.music("scratch" if d.boss == "scratch" else "boss")
+			return TalkScreen.new(self, d.boss, talk, "Play", _sit_down.bind(d)))
+	else:
+		_sit_down(d)
+
+
+func _sit_down(d: Dictionary) -> void:
 	go(func():
 		var t := TableScreen.new()
 		t.setup(self, d)
@@ -164,14 +179,21 @@ func play_table(d: Dictionary) -> void:
 
 
 func _table_done(phase: int, t: TableScreen) -> void:
+	var boss: String = door.boss
+	if boss != "" and phase != TableRules.Phase.WON:
+		Story.lost_to(boss)
+	Run.tries += 1
 	if phase == TableRules.Phase.LOST:
 		if Run.souls <= 0:
-			ending(false)
+			ending(false, boss)
 		else:
 			go(func(): return NoticeScreen.new(self, "The debt still stands.",
-				"He pockets one of your souls and racks them again. You have [b]%d[/b] left." % Run.souls, "Again", play_table.bind(door)))
+				(("\"%s\"\n\nYou have [b]%%d[/b] left." % Story.BOSS[boss].beat) if boss != "" else "He pockets one of your souls and racks them again. You have [b]%d[/b] left.") % Run.souls,
+				"Again", play_table.bind(door), Data.BOSSES[boss].portrait if boss != "" else "scratch"))
 		return
+	var after := {}
 	if Run.is_boss() and phase == TableRules.Phase.WON:
+		after = Story.beat(boss)
 		Run.check_unlocks("boss")
 		if Run.has("vampire"):
 			Run.gain_soul()
@@ -186,11 +208,17 @@ func _table_done(phase: int, t: TableScreen) -> void:
 			Save.s.stake = mini(5, Run.stake + 1)
 		Run.check_unlocks("win")
 		Save.write()
-		ending(true)
+		go(func(): return TalkScreen.new(self, boss, after, "Up the stairs", ending.bind(true)))
 		return
-	go(func():
-		Sfx.music("bar")
-		return RewardScreen.new(self, pay, t.rules, phase == TableRules.Phase.WON, door))
+	var rules := t.rules
+	var reward := func():
+		go(func():
+			Sfx.music("bar")
+			return RewardScreen.new(self, pay, rules, phase == TableRules.Phase.WON, door))
+	if after.is_empty():
+		reward.call()
+	else:
+		go(func(): return TalkScreen.new(self, boss, after, "Take what's yours", reward))
 
 
 func after_reward() -> void:
@@ -207,13 +235,14 @@ func bar() -> void:
 	go(func(): return BarScreen.new(self))
 
 
-func ending(won: bool) -> void:
+func ending(won: bool, by := "") -> void:
+	Story.end_run(won, by)
 	Run.clear_save()
 	Run.active = false
 	Save.write()
 	go(func():
 		Sfx.music("bar")
-		return EndScreen.new(self, won))
+		return EndScreen.new(self, won, by))
 
 
 # --- Overlays -------------------------------------------------------------------------------

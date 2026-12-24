@@ -139,46 +139,35 @@ const DOOR_MODS := {
 	"cursed": {"name": "Charmed", "desc": "Debt +35%. The reward is always a charm."},
 }
 
+# What bosses say between tables is in story.gd; these are the remarks they make during play.
 # --- Bosses ---------------------------------------------------------------------------
 
 const BOSSES := {
 	"shark": {"name": "Lefty Marlowe", "title": "The Shark", "act": 0, "portrait": "shark",
 		"rule": "Before every shot he covers two pockets.",
-		"intro": ["Name's Lefty. On account of what's left of the last fella.", "Six pockets? That's generous. Let's call it four."],
 		"good": ["Beginner's luck. Smells like chum.", "Hm. You've got teeth."],
-		"bad": ["Blood in the water.", "Oh, that's embarrassing. I'm embarrassed."],
-		"lose": "Take your winnings. I'll be circling."},
+		"bad": ["Blood in the water.", "Oh, that's embarrassing. I'm embarrassed."]},
 	"widow": {"name": "Madame Recluse", "title": "The Widow", "act": 0, "portrait": "widow",
 		"rule": "She spins three webs before every shot. They stop balls dead.",
-		"intro": ["Eight husbands, darling. Eight balls. Do you see a pattern?", "Do mind the silk. It took me ages."],
 		"good": ["How vigorous.", "Careful. I get attached."],
-		"bad": ["Stuck already?", "Struggle a little more. It's flattering."],
-		"lose": "Go, then. They always go."},
+		"bad": ["Stuck already?", "Struggle a little more. It's flattering."]},
 	"drunk": {"name": "Barnaby Tilt", "title": "The Drunk", "act": 1, "portrait": "drunk",
 		"rule": "He leans on the table. The slope changes every shot.",
-		"intro": ["Is it me or is the room... no, it's the room.", "I'm not leaning. YOU'RE leaning."],
 		"good": ["Which one of you did that?", "Good shot, both of you."],
-		"bad": ["Ha! Hic. Ha!", "The floor did that. I saw it."],
-		"lose": "You win. You all win. Goodnight, everybody."},
+		"bad": ["Ha! Hic. Ha!", "The floor did that. I saw it."]},
 	"banker": {"name": "Mr. Percival Crane", "title": "The Banker", "act": 1, "portrait": "banker",
 		"rule": "Interest: your debt grows 5% after every stroke.",
-		"intro": ["Compound interest is the only honest thing in Hell.", "Do take your time. I insist."],
 		"good": ["A partial payment. How quaint.", "Noted. In pencil."],
-		"bad": ["That will accrue.", "Tick, tick, tick."],
-		"lose": "Paid in full? I shall need to lie down."},
+		"bad": ["That will accrue.", "Tick, tick, tick."]},
 	"butcher": {"name": "Olga Cleave", "title": "The Butcher", "act": 1, "portrait": "butcher",
 		"rule": "Miss, and she takes your highest ball off the table.",
-		"intro": ["You miss, I chop. Simple shop.", "Nice rack. Would be a shame to trim it."],
 		"good": ["Clean cut. I respect.", "Hmph. Lean."],
-		"bad": ["CHOP.", "That one goes in the sausage."],
-		"lose": "Fine. No meat today."},
+		"bad": ["CHOP.", "That one goes in the sausage."]},
 	"scratch": {"name": "Old Scratch", "title": "The Devil Himself", "act": 2, "portrait": "scratch",
 		"rule": "He cheats. The more you pay, the more he cheats.",
-		"intro": ["Nine circles for one little soul. I'm touched. I'm also cheating.", "You know what they call it when the cue ball drops? They named it after ME."],
 		"good": ["Oh, I like you. That's bad news for you.", "Enjoy it. I'm counting."],
 		"bad": ["And there it is. The sound of forever.", "I could watch you miss for eternity. I've cleared my schedule."],
-		"phase": ["", "My turn to help. The 8 looked bored over there.", "ENOUGH. Let's see you play it on a sinking ship."],
-		"lose": "...Fine. Take it. It was a small one anyway."},
+		"phase": ["", "My turn to help. The 8 looked bored over there.", "ENOUGH. Let's see you play it on a sinking ship."]},
 }
 
 const BARKEEP := [

@@ -367,7 +367,7 @@ func finish_shot() -> Dictionary:
 			strokes = 0
 			out.soul_lost = true
 			Run.lose_soul()
-			phase = Phase.ESCAPED if live() and Run.souls > 0 else Phase.LOST
+			phase = Phase.ESCAPED if live() and Run.souls > 0 and boss != "scratch" else Phase.LOST     # no slipping past the last one
 		else:
 			phase = Phase.AIM
 			if not sim.cue().active:

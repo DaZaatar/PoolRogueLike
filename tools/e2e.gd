@@ -1,6 +1,7 @@
 extends SceneTree
 ## Plays whole runs through the real screens, clicking the real buttons. Headless:
 ## godot --headless --path . -s tools/e2e.gd -- runs=5
+## rig=long wins every table at once with that cue, to check the way out.
 var m: Node
 var R: Node
 
@@ -15,19 +16,23 @@ func _initialize() -> void:
 	R = root.get_node("Run")
 	var S := root.get_node("Save")
 	S.enabled = false
+	S.s.merge({"bosses": {}, "endings": [], "heard": [], "last_run": "none"}, true)
 	S.s.seen_help = true
 	S.s.fast = true
 	S.s.unlocked = root.get_node("Data").CUES.keys()
 	S.s.stake = 2
 	var runs := 5
+	var rig := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("runs="): runs = int(a.substr(5))
+		if a.begins_with("rig="): rig = a.substr(4)
 	Engine.time_scale = 12.0
 	Engine.max_fps = 0
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	var ends := 0
 	var hist := {}
+	var talks := {}
 	var stuck := 0
 	var last := ""
 	while ends < runs:
@@ -35,14 +40,23 @@ func _initialize() -> void:
 		if m._busy or m.current == null: continue
 		var cur: Control = m.current
 		var name: String = cur.get_script().get_global_name()
+		if name == "TalkScreen": talks[cur.who] = talks.get(cur.who, 0) + 1 if name != last else talks.get(cur.who, 0)
 		if name != last:
 			hist[name] = hist.get(name, 0) + 1
+			if rig != "": print("at ", name, " circle ", R.floor_i + 1, " ", Time.get_ticks_msec() / 1000, "s")
 			last = name
 			stuck = 0
 		stuck += 1
 		if stuck > 60000:
 			print("STUCK in ", name, " state ", cur.get("state")); quit(1); return
 		if name == "TableScreen" and m.overlay == null:
+			if rig != "" and cur.state in [1, 2]:
+				cur.state = 5
+				cur.rules.score = cur.rules.debt
+				cur.rules.phase = 2
+				cur.finished.emit(2)
+				await process_frame
+				continue
 			if cur.state == 1:
 				cur.rules.place_cue(cur.rules.sim.find_free(Vector2(-3, 0), cur.rules.sim.cue()))
 				cur.state = 2
@@ -55,13 +69,17 @@ func _initialize() -> void:
 				cur.aim = a[0]; cur.fine = 0.0; cur.power = a[1]
 				cur._shoot()
 			continue
-		if name == "EndScreen":
+		if rig != "" and name == "CueScreen":
+			m.start_run(rig, 0)
+			await process_frame
+			continue
+		if name == "EndScreen" and not buttons(cur).any(func(b): return b is Button and b.text.to_upper() == "THE TALLY"):
 			ends += 1
 			print("END won=%s floor=%d charms=%s best=%d" % [cur.won, R.floor_i, R.charms.map(func(c): return c.id), R.stats.best_shot])
 		var bs := buttons(m.overlay if m.overlay else cur)
-		bs = bs.filter(func(b): return not (b is Button and b.text in ["QUIT", "MENU", "TITLE", "BACK", "SETTINGS", "HOW TO PLAY"]))
+		bs = bs.filter(func(b): return not (b is Button and b.text in ["QUIT", "MENU", "TITLE", "BACK", "SETTINGS", "HOW TO PLAY", "THAT NIGHT"]))
 		if bs.is_empty(): continue
 		var b: BaseButton = bs[randi() % bs.size()]
 		b.pressed.emit()
-	print("screens ", hist)
+	print("screens ", hist, " talks ", talks, " endings ", S.s.endings, " remembered ", load("res://scripts/story.gd").remembered())
 	quit()

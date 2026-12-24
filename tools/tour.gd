@@ -1,6 +1,6 @@
 extends SceneTree
 ## Walks every screen and saves screenshots. Parts are independent, so they can run side by side:
-## godot --path . -s tools/tour.gd -- <out dir> [menus|table|bosses]
+## godot --path . -s tools/tour.gd -- <out dir> [menus|table|bosses|story]
 var out: String
 var m: Node
 var R: Node
@@ -45,6 +45,7 @@ func _initialize() -> void:
 	if part in ["", "menus"]: await menus()
 	if part in ["", "table"]: await table()
 	if part in ["", "bosses"]: await bosses()
+	if part in ["", "story"]: await story()
 	quit()
 
 func menus() -> void:
@@ -118,3 +119,37 @@ func bosses() -> void:
 		R.floor_i = 3
 		m.play_table({"boss": "", "layout": l, "mod": "none", "reward": "charm"})
 		await settle(1.0); m.current._to_aim(); m.current.banner.modulate.a = 0; m.current.banner.visible = false; await settle(0.3); await snap("lay_" + l)
+
+func talk(id: String, d: Dictionary, name: String, pick := "") -> void:
+	m.go(func(): return script("talk").new(m, id, d, "Play", func(): pass))
+	await settle(1.2)
+	var t: Control = m.current
+	while true:
+		await process_frame
+		if t.typing: t._finish_line()
+		elif t.i < t.lines.size() - 1: t.advance()
+		elif not t.ask.is_empty() and pick: await snap(name + "_ask"); t._answer(pick)
+		else: break
+	await settle(0.4); await snap(name)
+
+func story() -> void:
+	var St = load("res://scripts/story.gd")
+	var Sv := root.get_node("Save")
+	await talk("shark", St.meeting("shark"), "talk_shark", "a")
+	R.tries = 0; St.lost_to("shark")
+	await talk("butcher", {"lines": St.BOSS.butcher.win[1], "gives": St.BOSS.butcher.gives[1]}, "talk_butcher")
+	await talk("widow", {"lines": St.BOSS.widow.win[1], "gives": St.BOSS.widow.gives[1]}, "talk_widow")
+	for id in ["shark", "widow", "drunk", "drunk", "butcher", "scratch"]: St.beat(id)
+	await talk("scratch", St.meeting("scratch"), "talk_scratch")
+	R.floor_i = 2; m.doors([{"boss": "shark", "layout": "classic", "mod": "none", "reward": "charm"}]); await settle(1.6); await snap("door_tally")
+	Sv.s.heard = [0, 1, 2, 3, 4, 5]; m.go(func(): return script("bar").new(m)); await settle(2.4); await snap("bar_line")
+	m.go(func(): return script("misc").new(m, "The debt still stands.", "\"%s\"\n\nYou have [b]2[/b] left." % St.BOSS.drunk.beat, "Again", func(): pass, "drunk")); await settle(1.4); await snap("retry")
+	for c in ["house", "long", "viper", "sledge", "bone"]:
+		R.cue = c; m.ending(true); await settle(6.0); await snap("end_" + c)
+	m.current._tally(); await settle(0.4); await snap("end_tally")
+	m.ending(false, "widow"); await settle(1.6); await snap("end_lost")
+	Sv.s.endings = ["house", "viper", "bone"]
+	m.night(); await settle(1.2); await snap("night")
+	for id in St.ORDER: St.beat(id); St.beat(id)
+	m.night(); await settle(1.2); await snap("night_full")
+	Sv.s.endings = []; m.title(); await settle(1.4); await snap("title_story")

@@ -14,7 +14,7 @@ var charms: Array[Dictionary] = []   # {id, n}
 var hexes: Array[String] = []
 var rack: Array[Dictionary] = []     # {num, kind}
 var door := {}
-var last_boss := ""
+var tries := 0          # goes at the current table so far
 var bonus_strokes := 0
 var debt_mult := 1.0
 var seen_events: Array = []
@@ -53,7 +53,7 @@ func start(cue_id: String, stake_level := 0, seed_v := 0) -> void:
 	elif cue == "sledge":
 		for k: String in ["iron", "iron"]:
 			rack[random_plain()].kind = k
-	last_boss = ""
+	tries = 0
 	Save.s.runs += 1
 	Save.s.last_cue = cue
 	Save.write()
@@ -253,7 +253,10 @@ func clear_save() -> void:
 func roll_doors() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if is_boss():
+		# whoever you've met least, so their stories move on together
 		var pool := Data.BOSSES.keys().filter(func(k): return Data.BOSSES[k].act == act())
+		var least: int = pool.map(func(k): return Story.rec(k).met).min()
+		pool = pool.filter(func(k): return Story.rec(k).met == least)
 		out.append({"boss": pool[rng.randi_range(0, pool.size() - 1)], "layout": "classic", "mod": "none", "reward": "charm"})
 		return out
 	var layouts := Data.LAYOUTS.keys().filter(func(k): return Data.LAYOUTS[k].min <= floor_i)

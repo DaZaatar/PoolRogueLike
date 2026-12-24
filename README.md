@@ -7,8 +7,11 @@ You died owing the Devil. He plays pool. Win your soul back through nine circles
 ![Title](docs/title.jpg)
 ![Table](docs/table.jpg)
 ![A curve shot](docs/curve.jpg)
+![A conversation](docs/talk.jpg)
 ![The bar](docs/bar.jpg)
 ![Old Scratch](docs/boss.jpg)
+
+Everything in the game, with numbers: [docs/guide.html](docs/guide.html).
 
 ## How it plays
 
@@ -18,6 +21,7 @@ You died owing the Devil. He plays pool. Win your soul back through nine circles
 - Raise the cue to **curve** round a ball (+3 mult) or **jump** over it (+4 mult). The aim line shows the bend and the landing spot. It hits softer, you see less of the line, and jumping off the table is a scratch.
 - Between tables, pick your next door, visit the bar and meet strangers. Your rack is your deck: 12 ball finishes, 35 charms and 10 one-use hexes change how it plays.
 - 10 table layouts, 6 bosses, 5 cues to unlock, 5 stakes. Runs save between tables.
+- **They remember you.** Bosses recall your last game and what you told them. Each win gives back a piece of the night you died. Every cue has its own ending.
 
 | Control | Action |
 | --- | --- |
@@ -45,6 +49,7 @@ godot --headless --path . --export-release Windows
 ## Layout
 
 - `scripts/data.gd`: all content (charms, balls, hexes, tables, bosses, events) and tuning numbers
+- `scripts/story.gd`: what everyone says, what they remember, the endings
 - `scripts/pool_sim.gd`: billiards physics, no rendering
 - `scripts/table_rules.gd`: scoring, strokes, boss rules, no rendering
 - `scripts/table_view.gd`: the table; `scripts/ui.gd`: inks, fonts and shared pieces; `scripts/screens/`: everything else you see
@@ -54,11 +59,12 @@ godot --headless --path . --export-release Windows
 godot --headless --path . -s tools/bot.gd -- runs=40 err=0.004 cue=house   # balance simulation
 godot --headless --path . -s tools/e2e.gd -- runs=5                        # full runs through the real UI
 godot --headless --path . -s tools/sim_test.gd                             # curve, jump and preview physics
+godot --headless --path . -s tools/story_test.gd                           # boss memory, reveals, text fits
 godot --path . -s tools/input_test.gd                                      # real mouse and keyboard events
 godot --path . -s tools/tour.gd -- /some/dir                               # screenshot every screen
 ```
 
-Art and audio are generated: `tools/make_woodcuts.py` (characters, cut as SVG), `make_print.py` (ball numerals, print texture, app icon) and `make_audio.py`.
+Art and audio are generated: `tools/make_woodcuts.py` (characters and endings, cut as SVG), `make_print.py` (ball numerals, print texture, app icon) and `make_audio.py`.
 
 ## Credits
 
