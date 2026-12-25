@@ -366,7 +366,8 @@ func finish_shot() -> Dictionary:
 		elif live() and not foul:
 			out.eight = "wrong" if called >= 0 else "uncalled"      # fluked in: no harm, but it doesn't count
 			if called >= 0:
-				strokes -= 1
+				out.soul_lost = true
+				Run.lose_soul()
 			_respot_eight()
 		elif live():
 			out.eight = "spoiled"
@@ -395,8 +396,9 @@ func finish_shot() -> Dictionary:
 			phase = Phase.LOST
 		elif strokes <= 0:
 			strokes = 0
-			out.soul_lost = true
-			Run.lose_soul()
+			if out.eight != "wrong":      # that shot has already cost one
+				out.soul_lost = true
+				Run.lose_soul()
 			phase = Phase.ESCAPED if live() and Run.souls > 0 and boss != "scratch" else Phase.LOST     # no slipping past the last one
 		else:
 			phase = Phase.AIM

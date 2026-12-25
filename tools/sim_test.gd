@@ -114,9 +114,12 @@ func _initialize() -> void:
 	ok("a woken 8 wants a call, not for a shut pocket", tr.needs_call() and not tr.call_pocket(1) and tr.call_pocket(2) and not tr.needs_call())
 	var st: int = tr.strokes; var souls: int = R.souls
 	var out: Dictionary = sink.call(tr, [8], 3)
-	ok("wrong pocket: it comes back, 2 strokes gone, no soul", out.eight == "wrong" and tr.phase == 0 and tr.sim.eight().active and tr.strokes == st - 2 and R.souls == souls, out.eight)
+	ok("wrong pocket: it comes back and costs a soul", out.eight == "wrong" and tr.phase == 0 and tr.sim.eight().active and tr.strokes == st - 1 and R.souls == souls - 1, out.eight)
 	ok("each shot needs a new call", tr.needs_call()); tr.call_pocket(2)
 	ok("right pocket wins", sink.call(tr, [8], 2).eight == "won" and tr.phase == 2)
+	tr = strict.call(9999); tr.call_pocket(2); tr.strokes = 1; sink.call(tr, [8], 3)
+	ok("on the last stroke it costs one soul, not two", R.souls == souls - 1 and tr.phase == 4, str(R.souls))
+	tr = strict.call(9999); tr.call_pocket(2); R.souls = 1; sink.call(tr, [8], 3); ok("with the last soul it ends the run", R.souls == 0 and tr.phase == 3)
 	tr = strict.call(tr.debt - 5); st = tr.strokes
 	out = sink.call(tr, [5, 8], 2); ok("waking and sinking it in one shot doesn't count, or cost", out.eight == "uncalled" and tr.phase == 0 and tr.strokes == st - 1 and R.souls == souls, out.eight)
 	tr = strict.call(0); ok("too early still costs a soul", sink.call(tr, [8], 2).eight == "early" and R.souls == souls - 1)

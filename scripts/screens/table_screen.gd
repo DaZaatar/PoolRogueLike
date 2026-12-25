@@ -959,7 +959,9 @@ func _resolve() -> void:
 			await _wait(1.6)
 		"wrong":
 			_banner("Wrong pocket", Data.RED, 1.0)
-			_popup("Not the one you called. The 8 comes back, -1 stroke.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
+			Sfx.play("toll", 0, 1.0, true)
+			view.shake = 1.0
+			_popup("Not the one you called. The 8 comes back. -1 soul.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
 			await _wait(1.8)
 		"uncalled":
 			_banner("Not called", Data.INK, 1.0)
