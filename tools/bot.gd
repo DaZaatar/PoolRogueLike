@@ -18,7 +18,7 @@ func _initialize() -> void:
 	var reach := {}
 	var t0 := Time.get_ticks_msec()
 	for r in int(args.runs):
-		Run.start(args.cue, int(args.stake), int(args.seed) + r)
+		Run.start(args.cue, int(args.stake), int(args.seed) + r, args.get("strict", "0") == "1")
 		var log := ""
 		while Run.floor_i < 9 and Run.souls > 0:
 			var d: Dictionary = Run.roll_doors()[0]

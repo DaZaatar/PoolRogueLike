@@ -50,7 +50,7 @@ func _initialize() -> void:
 		if stuck > 60000:
 			print("STUCK in ", name, " state ", cur.get("state")); quit(1); return
 		if name == "TableScreen" and m.overlay == null:
-			if rig != "" and cur.state in [1, 2]:
+			if rig != "" and cur.state in [1, 2, 6]:
 				cur.state = 5
 				cur.rules.score = cur.rules.debt
 				cur.rules.phase = 2
@@ -58,8 +58,10 @@ func _initialize() -> void:
 				await process_frame
 				continue
 			if cur.state == 1:
-				cur.rules.place_cue(cur.rules.sim.find_free(Vector2(-3, 0), cur.rules.sim.cue()))
-				cur.state = 2
+				cur.rules.place_cue(cur.rules.sim.find_free(Vector2(-8 if cur.rules.behind_line() else -3, 0), cur.rules.sim.cue()))
+				cur._aim_or_call()
+			elif cur.state == 6:
+				cur._call_pocket(cur.rules.sim.closed.find(false))
 			elif cur.state == 2:
 				if randf() < 0.3 and R.hexes.size() > 0:
 					cur._use_hex(randi() % R.hexes.size())

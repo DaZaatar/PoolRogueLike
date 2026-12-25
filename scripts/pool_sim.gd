@@ -13,6 +13,7 @@ const RAIL_E := 0.76
 const MAX_SPEED := 62.0
 const STEP_DIST := 0.13
 const GRAVITY := 124.0      # 9.81 m/s^2 at this scale (a ball is 57 mm across)
+const CREEP := 0.6          # slower than this and a ball is only drifting
 const RAIL_H := 0.42        # how high a ball must be to clear a cushion
 
 class Ball extends RefCounted:
@@ -87,6 +88,7 @@ var next_hit_explodes := false
 var siren := false
 var static_charm := false
 var zaps := 0
+var creep := 0.0            # how long nothing has moved faster than a drift
 var quiet := false          # prediction clones skip event bookkeeping
 var _next_id := 0
 var _pending: Array[Ball] = []
@@ -209,6 +211,7 @@ func begin_shot() -> void:
 	hopped = false
 	off_table = false
 	zaps = 0
+	creep = 0.0
 	pots.clear()
 	for b in balls:
 		b.rails = 0; b.bumps = 0; b.portals = 0
@@ -258,6 +261,8 @@ func _substep(h: float) -> void:
 			if b.vel != Vector2.ZERO:
 				any = true
 				vmax = maxf(vmax, absf(b.vel.x) + absf(b.vel.y))
+	# A pull can keep balls circling for ever. Once they all only drift, let the cloth win.
+	creep = 0.0 if vmax > CREEP or live.any(func(b): return b.z > 0.0) else creep + h
 	for t in things:
 		if t.t == "mill":
 			var f := clampf(vmax / 4.0, 0.0, 1.0) * clampf(1.0 - (time - 7.0) / 3.0, 0.0, 1.0)
@@ -363,6 +368,9 @@ func _move(b: Ball, h: float) -> void:
 	# Long shots get steadily heavier so nothing rolls forever.
 	if time > 9.0:
 		fric *= 1.0 + (time - 9.0) * 0.8
+	if creep > 0.5:
+		accel = Vector2.ZERO
+		fric = maxf(fric, 1.0)
 	var u := Vector2(v.x + b.w.z * R, v.y - b.w.x * R)
 	var ul := u.length()
 	var slide := MU_SLIDE * minf(fric, 3.0)

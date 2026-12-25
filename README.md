@@ -63,6 +63,7 @@ godot --headless --path . -s tools/story_test.gd                           # bos
 godot --path . -s tools/audio_test.gd                                      # every sound exists; layers, whistle and loops behave
 godot --path . -s tools/charm_test.gd                                      # moving and selling charms
 godot --path . -s tools/fit_test.gd                                        # no card text spills over
+godot --path . -s tools/strict_test.gd                                     # the strict rules option
 godot --path . -s tools/input_test.gd                                      # real mouse and keyboard events
 godot --path . -s tools/tour.gd -- /some/dir                               # screenshot every screen
 ```

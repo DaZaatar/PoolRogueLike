@@ -34,6 +34,19 @@ func _ready() -> void:
 	var back := Ui.button("Back", main.title, 40)
 	add_child(back)
 	back.position = Vector2(60, 966)
+	var st := Ui.button("", Callable(), 40)
+	var say := func(): st.text = "STRICT RULES: " + ("ON" if Save.s.strict else "OFF")
+	say.call()
+	st.pressed.connect(func():
+		Save.s.strict = not Save.s.strict
+		Save.write()
+		Sfx.play("card", -4)
+		say.call())
+	add_child(st)
+	st.position = Vector2(196, 966)
+	var why := Ui.wrap("After a scratch, the cue ball goes behind the white line.\nTo sink the 8, call the pocket first.", 24, 600)
+	add_child(why)
+	why.position = Vector2(540, 966)
 	if Save.s.stake > 0:
 		stake = Save.s.stake
 		var sr := Ui.hbox(18)

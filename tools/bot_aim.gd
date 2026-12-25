@@ -33,6 +33,7 @@ static func think(tr: Object, err: float) -> Array:
 			if val > best:
 				best = val
 				bd = d
+				if tr.live(): tr.call_pocket(i)      # only does anything under strict rules
 				bp = clampf(0.42 + (dist + g.distance_to(c.pos)) * 0.012 / cut, 0.3, 0.9)
 	if best < -1e8:
 		var b: Object = sim.eight()

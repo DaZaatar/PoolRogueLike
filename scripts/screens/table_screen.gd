@@ -4,7 +4,7 @@ extends Control
 
 signal finished(phase: int)
 
-enum S { INTRO, PLACE, AIM, CHARGE, ROLL, PLAY }
+enum S { INTRO, PLACE, AIM, CHARGE, ROLL, PLAY, CALL }
 
 const HUD_Y := 890.0
 
@@ -437,8 +437,31 @@ func _to_aim() -> void:
 	if rules.ball_in_hand and not rules.breaking:
 		state = S.PLACE
 	else:
-		state = S.AIM
+		_aim_or_call()
+	view.set_called(rules.called)
 	_hint()
+
+
+func _aim_or_call() -> void:
+	state = S.CALL if rules.needs_call() else S.AIM
+
+
+func _pocket_at(mp: Vector2) -> int:
+	var p := view.mouse_on_table(mp)
+	for i in 6:
+		if not rules.sim.closed[i] and p.distance_to(rules.sim.pockets[i]) < rules.sim.pocket_r[i] + 0.7:
+			return i
+	return -1
+
+
+func _call_pocket(i: int) -> bool:
+	if i < 0 or not rules.call_pocket(i):
+		return false
+	Sfx.play("card", -2)
+	view.set_called(i)
+	state = S.AIM
+	_hint()
+	return true
 
 
 func _set_hint(t: String) -> void:
@@ -451,9 +474,11 @@ func _set_hint(t: String) -> void:
 
 func _hint() -> void:
 	match state:
-		S.PLACE: _set_hint("Click to place the cue ball" + (" behind the line" if rules.breaking else ""))
+		S.PLACE: _set_hint("Click to place the cue ball" + (" behind the line" if rules.behind_line() else ""))
+		S.CALL: _set_hint("Call your pocket: click where the 8 will go")
 		S.AIM:
 			_set_hint("Free break. Hold left mouse, pull back, let go.  Right-click: move ball" if rules.breaking \
+				else "Hold left mouse, pull back, let go.  Click a pocket to change your call" if rules.called >= 0 \
 				else "Hold left mouse, pull back, let go.  Wheel: fine aim  WASD: spin  Q E: cue angle")
 		S.CHARGE: _set_hint("Release to shoot.  Right-click to cancel")
 		S.ROLL: _set_hint("Hold Space to fast-forward")
@@ -468,10 +493,13 @@ func _unhandled_input(e: InputEvent) -> void:
 			if e.pressed and state == S.PLACE:
 				if rules.place_cue(rules.sim.cue().pos):
 					Sfx.play("clack", -8, 0.8)
-					state = S.AIM
+					_aim_or_call()
 					fine = 0
 					_hint()
 				else:
+					Sfx.play("deny", -6)
+			elif e.pressed and state == S.CALL:
+				if not _call_pocket(_pocket_at(e.position)):
 					Sfx.play("deny", -6)
 			elif e.pressed and state == S.AIM:
 				press = e.position
@@ -481,6 +509,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			elif not e.pressed and state == S.CHARGE:
 				if power < 0.03:
 					state = S.AIM
+					_call_pocket(_pocket_at(e.position))
 					_hint()
 				else:
 					_shoot()
@@ -489,8 +518,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				state = S.AIM
 				power = 0
 				_hint()
-			elif state == S.AIM and rules.ball_in_hand:
+			elif state in [S.AIM, S.CALL] and rules.ball_in_hand:
 				state = S.PLACE
+				view.set_called(rules.called)
 				_hint()
 		elif e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed:
 			fine += 0.0022
@@ -499,7 +529,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _use_hex(i: int) -> void:
-	if state != S.AIM and state != S.PLACE:
+	if not state in [S.AIM, S.PLACE, S.CALL]:
 		Sfx.play("deny", -6)
 		return
 	var id := Run.hexes[i]
@@ -556,12 +586,24 @@ func _process(delta: float) -> void:
 		S.PLACE:
 			var c := rules.sim.cue()
 			var p := rules.sim.clamp_inside(view.mouse_on_table(get_viewport().get_mouse_position()))
-			if rules.breaking:
+			if rules.behind_line():
 				p.x = minf(p.x, -rules.sim.hx * 0.5 - 0.01)
 			c.pos = p
 			view.hide_cue()
 			view.guide_begin()
 			view.ring(p, PoolSim.R * 1.6, 5.0, Data.PAPER if rules.sim.is_free(p, c) else Data.RED)
+			view.guide_end()
+		S.CALL:
+			view.hide_cue()
+			view.guide_begin()
+			var over := _pocket_at(get_viewport().get_mouse_position())
+			if over != view.called:
+				view.set_called(over)
+				if over >= 0:
+					Sfx.play("hover", -10)
+			for i in 6:
+				if not rules.sim.closed[i]:
+					view.ring(rules.sim.pockets[i], rules.sim.pocket_r[i] + 0.1, 5.0, Data.CARD)
 			view.guide_end()
 		S.AIM, S.CHARGE:
 			_aim(delta)
@@ -915,6 +957,15 @@ func _resolve() -> void:
 			_banner("SPOILED", Data.RED, 1.0)
 			_popup("You can't scratch on the 8.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
 			await _wait(1.6)
+		"wrong":
+			_banner("Wrong pocket", Data.RED, 1.0)
+			_popup("Not the one you called. The 8 comes back, -1 stroke.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
+			await _wait(1.8)
+		"uncalled":
+			_banner("Not called", Data.INK, 1.0)
+			_popup("You have to name the pocket first. The 8 comes back.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
+			await _wait(1.8)
+	view.set_called(-1)
 	_refresh_all()
 	if not r.was_live and rules.live() and rules.phase == TableRules.Phase.AIM:
 		view.sync()

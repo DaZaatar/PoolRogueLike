@@ -8,7 +8,7 @@ var s := {
 	"music": 0.7, "sfx": 0.9, "fullscreen": false, "shake": true, "fast": false, "press": true,
 	"seen_help": false,
 	"unlocked": ["house"], "best_floor": 0, "wins": 0, "runs": 0, "pots": 0, "best_shot": 0,
-	"stake": 0, "last_cue": "house",
+	"stake": 0, "last_cue": "house", "strict": false,
 	# the story so far: what each boss remembers, endings seen, bar lines heard, how the last run went
 	"bosses": {}, "endings": [], "heard": [], "last_run": "none",
 }

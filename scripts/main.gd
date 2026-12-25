@@ -133,7 +133,7 @@ func choose_cue() -> void:
 
 
 func start_run(cue: String, stake: int) -> void:
-	Run.start(cue, stake)
+	Run.start(cue, stake, 0, Save.s.strict)
 	doors()
 
 

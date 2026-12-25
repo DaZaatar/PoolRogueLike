@@ -80,6 +80,47 @@ func _initialize() -> void:
 	tr.shoot(X, 0.5, Vector2.ZERO); roll(tr.sim); tr.finish_shot()
 	ok("and wakes after it", tr.sim.static_charm)
 	tr.use_hex("rewind"); ok("rewinding the break puts it back to sleep", tr.breaking and not tr.sim.static_charm)
+	# the Drain lets go of the balls
+	var slowest := 0.0
+	for k in 12:
+		var o := []
+		for q in 5: o.append(Vector2.from_angle(q * 1.25 + k) * 2.2)
+		s = table(o); s.things.append({"t": "well", "p": Vector2.ZERO, "r": 4.4, "g": 8.5})
+		s.strike(X.rotated(k * 0.02), 14.0 + k, Vector2.ZERO)
+		var quick := 0.0
+		while s.moving:
+			s.advance(1.0 / 120)
+			if s.max_speed() > 0.6: quick = s.time
+		slowest = maxf(slowest, s.time - quick)
+	ok("balls stop soon after they only drift on the Drain", slowest < 1.5, "%.1fs" % slowest)
+	# strict rules
+	var strict := func(score: int, brk := false) -> RefCounted:
+		R.start("house", 0, 1, true)
+		var u: RefCounted = load("res://scripts/table_rules.gd").new()
+		u.setup({"boss": "", "layout": "classic", "mod": "none", "reward": "charm"})
+		u.breaking = brk; u.ball_in_hand = false; u.score = score
+		return u
+	var sink := func(u: RefCounted, nums: Array, pocket: int) -> Dictionary:
+		u._snapshot(); u.phase = 1; u.sim.begin_shot(); u.sim.moving = false
+		for b in u.sim.balls:
+			if b.num in nums:
+				b.active = false
+				u.sim.pots.append({"ball": b, "pocket": pocket, "rails": 0, "bumps": 0, "portals": 0, "combo": false, "dist": 1.0, "t": 0.0})
+		return u.finish_shot()
+	tr = strict.call(0); ok("no call before the 8 wakes", not tr.needs_call() and not tr.call_pocket(2))
+	sink.call(tr, [0], 2); ok("a scratch puts you behind the line", tr.ball_in_hand and tr.behind_line() and not tr.place_cue(Vector2(3, 5)) and tr.place_cue(Vector2(-8, 3)))
+	tr.use_hex("hand"); ok("the ball-in-hand hex goes anywhere", tr.place_cue(Vector2(3, 5)))
+	tr = strict.call(9999); tr.sim.closed[1] = true
+	ok("a woken 8 wants a call, not for a shut pocket", tr.needs_call() and not tr.call_pocket(1) and tr.call_pocket(2) and not tr.needs_call())
+	var st: int = tr.strokes; var souls: int = R.souls
+	var out: Dictionary = sink.call(tr, [8], 3)
+	ok("wrong pocket: it comes back, 2 strokes gone, no soul", out.eight == "wrong" and tr.phase == 0 and tr.sim.eight().active and tr.strokes == st - 2 and R.souls == souls, out.eight)
+	ok("each shot needs a new call", tr.needs_call()); tr.call_pocket(2)
+	ok("right pocket wins", sink.call(tr, [8], 2).eight == "won" and tr.phase == 2)
+	tr = strict.call(tr.debt - 5); st = tr.strokes
+	out = sink.call(tr, [5, 8], 2); ok("waking and sinking it in one shot doesn't count, or cost", out.eight == "uncalled" and tr.phase == 0 and tr.strokes == st - 1 and R.souls == souls, out.eight)
+	tr = strict.call(0); ok("too early still costs a soul", sink.call(tr, [8], 2).eight == "early" and R.souls == souls - 1)
+	R.strict = false; tr.score = 9999; ok("without strict rules nothing is called", not tr.needs_call() and sink.call(tr, [8], 4).eight == "won")
 	var t0 := Time.get_ticks_usec()
 	s = table([Vector2(6, 0)])
 	for k in 50: s.probe(X.rotated(k * 0.01), 26.0, Vector2(0.5, 0), 40.0, 17.0)

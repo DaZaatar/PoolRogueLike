@@ -21,6 +21,8 @@ var heat := 0
 var organ := 0
 var breaking := true
 var ball_in_hand := false
+var kitchen := false       # strict rules: the cue ball goes back behind the line
+var called := -1           # strict rules: the pocket named for the 8
 var phase := Phase.AIM
 var pockets_used := {}
 var potted_here := 0
@@ -155,13 +157,29 @@ func shoot(dir: Vector2, power: float, spin: Vector2, lift := 0.0) -> void:
 	_snapshot()
 	spun = spin.length() > 0.25
 	ball_in_hand = false
+	kitchen = false
 	phase = Phase.ROLLING
 	sim.strike(dir, shot_speed(power, lift), spin * spin_scale(), lift)
 
 
+func behind_line() -> bool:
+	return breaking or kitchen
+
+
+func needs_call() -> bool:
+	return Run.strict and live() and called < 0 and phase == Phase.AIM
+
+
+func call_pocket(i: int) -> bool:
+	if not Run.strict or not live() or sim.closed[i]:
+		return false
+	called = i
+	return true
+
+
 func place_cue(p: Vector2) -> bool:
 	var c := sim.cue()
-	if breaking and p.x > -sim.hx * 0.5:
+	if behind_line() and p.x > -sim.hx * 0.5:
 		return false
 	if not sim.is_free(p, c):
 		return false
@@ -172,7 +190,7 @@ func place_cue(p: Vector2) -> bool:
 
 func _snapshot() -> void:
 	prev = {"balls": sim.balls.map(func(b): return b.copy()), "score": score, "strokes": strokes, "heat": heat, "organ": organ,
-		"debt": debt, "breaking": breaking, "hand": ball_in_hand, "pockets": pockets_used.duplicate(), "potted": potted_here,
+		"debt": debt, "breaking": breaking, "hand": ball_in_hand, "kitchen": kitchen, "pockets": pockets_used.duplicate(), "potted": potted_here,
 		"pardon": pardon_used, "boss_phase": boss_phase, "souls": Run.souls, "cash": Run.cash,
 		"charms": Run.charms.duplicate(true), "closed": sim.closed.duplicate(), "tilt": sim.tilt,
 		"things": sim.things.duplicate(true), "rack": Run.rack.duplicate(true)}
@@ -187,6 +205,7 @@ func use_hex(id: String) -> bool:
 			foresight = true
 		"hand":
 			ball_in_hand = true
+			kitchen = false
 		"kick":
 			_snapshot()
 			sim.begin_shot()
@@ -235,6 +254,8 @@ func _rewind() -> void:
 	sim.balls.assign(prev.balls)
 	score = prev.score; strokes = prev.strokes; heat = prev.heat; organ = prev.organ
 	debt = prev.debt; breaking = prev.breaking; ball_in_hand = prev.hand
+	kitchen = prev.kitchen
+	called = -1
 	sim.static_charm = Run.has("wire") and not breaking
 	pockets_used = prev.pockets; potted_here = prev.potted; pardon_used = prev.pardon
 	boss_phase = prev.boss_phase
@@ -334,12 +355,18 @@ func finish_shot() -> Dictionary:
 
 	# The 8
 	if eight_down:
-		if live() and not foul:
+		var in_call: bool = not Run.strict or sim.pots.any(func(p): return p.ball.num == 8 and p.pocket == called)
+		if live() and not foul and in_call:
 			phase = Phase.WON
 			out.eight = "won"
 		elif breaking:
 			out.eight = "golden"
 			Run.cash += 8
+			_respot_eight()
+		elif live() and not foul:
+			out.eight = "wrong" if called >= 0 else "uncalled"      # fluked in: no harm, but it doesn't count
+			if called >= 0:
+				strokes -= 1
 			_respot_eight()
 		elif live():
 			out.eight = "spoiled"
@@ -353,6 +380,7 @@ func finish_shot() -> Dictionary:
 	if not out.was_live and live() and phase != Phase.WON:
 		strokes = maxi(strokes, 4)
 	breaking = false
+	called = -1
 	sim.static_charm = Run.has("wire")
 	double_active = false
 	foresight = false
@@ -378,6 +406,7 @@ func finish_shot() -> Dictionary:
 				sim.cue().w = Vector3.ZERO
 				sim.cue().pos = sim.find_free(Vector2(-sim.hx * 0.55, 0), sim.cue())
 				ball_in_hand = true
+				kitchen = Run.strict
 			if sim.object_count() == 0 and not live():
 				_rerack()
 				out.rerack = true

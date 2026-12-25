@@ -7,6 +7,7 @@ var rng := RandomNumberGenerator.new()
 var active := false
 var cue := "house"
 var stake := 0
+var strict := false     # after a scratch, shoot from behind the line; call the pocket for the 8
 var floor_i := 0
 var souls := 3
 var cash := 4
@@ -26,7 +27,7 @@ const MAX_HEXES := 3
 const MAX_SOULS := 5
 
 
-func start(cue_id: String, stake_level := 0, seed_v := 0) -> void:
+func start(cue_id: String, stake_level := 0, seed_v := 0, strict_rules := false) -> void:
 	if seed_v:
 		rng.seed = seed_v
 	else:
@@ -34,6 +35,7 @@ func start(cue_id: String, stake_level := 0, seed_v := 0) -> void:
 	active = true
 	cue = cue_id
 	stake = stake_level
+	strict = strict_rules
 	floor_i = 0
 	souls = Data.CUES[cue].souls
 	cash = 4
@@ -224,7 +226,7 @@ const KEEP := ["cue", "stake", "floor_i", "souls", "cash", "charms", "hexes", "r
 func save_run(doors: Array) -> void:
 	if not Save.enabled:
 		return
-	var d := {"v": 1, "doors": doors, "seed": rng.seed, "state": rng.state}
+	var d := {"v": 1, "doors": doors, "strict": strict, "seed": rng.seed, "state": rng.state}
 	for k: String in KEEP:
 		d[k] = get(k)
 	var f := FileAccess.open(RUN_PATH, FileAccess.WRITE)
@@ -244,6 +246,7 @@ func load_run() -> Array:
 			get(k).assign(d[k])
 		else:
 			set(k, d[k])
+	strict = d.get("strict", false)      # runs saved before 1.5 have no such rule
 	rng.seed = d.seed
 	rng.state = d.state
 	new_unlocks = []

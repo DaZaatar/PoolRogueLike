@@ -35,6 +35,7 @@ var _g: Array = []
 var _bits: Array = []
 var _rings: Array = []
 var _gate_h: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+var called := -1                      # pocket named for the 8
 var _bumped := {}
 var _awake := false
 var _c := {}                          # how to draw the cue
@@ -245,9 +246,19 @@ func _draw_things(c: Pen) -> void:
 				c.draw_circle(o, 11, Data.RED, true, -1, true)
 
 
+func set_called(i: int) -> void:
+	called = i
+	_gates.queue_redraw()
+
+
 func _draw_gates(c: Pen) -> void:
 	if sim == null:
 		return
+	if called >= 0:
+		var o := at(sim.pockets[called])
+		c.draw_circle(o, sim.pocket_r[called] * s + 5, Data.CARD, false, 13, true)
+		c.draw_circle(o, 23, Data.CARD, true, -1, true)
+		c.draw_string(Ui.font("league"), o + Vector2(-23, 16), "8", HORIZONTAL_ALIGNMENT_CENTER, 46, 42, Data.INK)
 	for i in 6:
 		var k := _gate_h[i]
 		if k < 0.02:
