@@ -24,7 +24,7 @@ func _ready() -> void:
 		var ok: bool = id in Save.s.unlocked
 		var ground: Color = Data.DIM if not ok else (Data.GREEN if d.color != Data.GREEN else Data.RED)
 		var c := Card.make(CueArt.new(d if ok else {}), d.name if ok else "Locked", ("%s\n\n[b]%s[/b]" % [d.desc, d.perk] + ("\n\nWay out: %s" % Story.ENDINGS[id].name if id in Save.s.endings else "")) if ok else d.unlock,
-			ground, func(): main.start_run(id, stake), {"w": 344, "h": 740, "block": 420, "ts": 48, "ds": 25, "fs": 36,
+			ground, func(): main.start_run(id, stake), {"w": 344, "h": 740, "block": 350, "ts": 48, "ds": 25, "fs": 36,
 			"foot": "%d soul%s" % [d.souls, "" if d.souls == 1 else "s"] if ok else ""})
 		c.disabled = not ok
 		add_child(c)
@@ -56,10 +56,10 @@ class CueArt extends Control:
 	var d: Dictionary
 	func _init(data: Dictionary) -> void:
 		d = data
-		custom_minimum_size = Vector2(300, 390)
+		custom_minimum_size = Vector2(300, 325)
 		mouse_filter = MOUSE_FILTER_IGNORE
 	func _draw() -> void:
-		draw_set_transform(size / 2, 0.42)
+		draw_set_transform(size / 2, 0.42, Vector2.ONE * 0.82)
 		if d.is_empty():
 			_part(-200, 400, Data.PAPER, 0)
 			return

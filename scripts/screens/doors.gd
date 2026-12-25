@@ -34,8 +34,8 @@ func _ready() -> void:
 		var desc: String = l.desc
 		if d.mod != "none":
 			desc += "\n\n[b]%s.[/b] %s" % [Data.DOOR_MODS[d.mod].name, Data.DOOR_MODS[d.mod].desc]
-		var c := Card.make(Ui.icon(l.icon, 210, Data.PAPER), l.name, desc, [Data.INK, Data.RED, Data.GREEN][i], main.play_table.bind(d),
-			{"w": 580, "h": 726, "block": 262, "ts": 74, "ds": 31, "fs": 42,
+		var c := Card.make(Ui.icon(l.icon, 170, Data.PAPER), l.name, desc, [Data.INK, Data.RED, Data.GREEN][i], main.play_table.bind(d),
+			{"w": 580, "h": 726, "block": 220, "ts": 74, "ds": 31, "fs": 42,
 			"foot": "Pays $%d + %s" % [Run.door_cash(d), {"charm": "a charm", "ball": "a ball finish", "hex": "a hex"}[d.reward]]})
 		var debt := Ui.poster("Debt %s" % TableScreen._n(Run.door_debt(d)), 88, Data.INK, HORIZONTAL_ALIGNMENT_CENTER)
 		c.price_label.get_parent().add_child(debt)

@@ -81,17 +81,17 @@ func _show(animate := false) -> void:
 		var s: Dictionary = stock[i]
 		var card: Card
 		var up: bool = s.type == "charm"
-		var opt := {"w": 450.0 if up else 334.0, "h": 420.0, "block": 178.0, "ts": 48 if up else 42, "ds": 27 if up else 24, "fs": 50, "foot": "$%d" % Run.price(s.price)}
+		var opt := {"w": 450.0 if up else 334.0, "h": 420.0, "block": 158.0, "ts": 48 if up else 42, "ds": 27 if up else 24, "fs": 50, "foot": "$%d" % Run.price(s.price)}
 		if up:
 			var d: Dictionary = Data.CHARMS[s.id]
-			card = Card.make(Ui.icon(d.icon, 146, Data.PAPER), d.name, d.desc, Data.charm_color(s.id), _buy.bind(i), opt)
+			card = Card.make(Ui.icon(d.icon, 126, Data.PAPER), d.name, d.desc, Data.charm_color(s.id), _buy.bind(i), opt)
 		elif s.type == "ball":
 			var d: Dictionary = Data.KINDS[s.id]
-			card = Card.make(Ui.ball(3, s.id, 150), d.name + " ball", d.desc, Data.GREEN, _buy.bind(i), opt)
+			card = Card.make(Ui.ball(3, s.id, 130), d.name + " ball", d.desc, Data.GREEN, _buy.bind(i), opt)
 		else:
 			var d: Dictionary = Data.HEXES[s.id]
 			opt.tag = "Hex: one use"
-			card = Card.make(Ui.icon(d.icon, 116, Data.PAPER), d.name, d.desc, Data.INK, _buy.bind(i), opt)
+			card = Card.make(Ui.icon(d.icon, 98, Data.PAPER), d.name, d.desc, Data.INK, _buy.bind(i), opt)
 		shelf.add_child(card)
 		card.position = Vector2(i * 469, 0) if up else Vector2((i - 3) * 351.3, 436)
 		s.card = card
