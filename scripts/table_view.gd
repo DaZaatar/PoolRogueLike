@@ -4,7 +4,7 @@ extends Node2D
 ## Draws in sheet coordinates (1920 x 1080). One table unit is `s` pixels.
 
 const KIND_IDS := {"plain": 0, "gold": 1, "iron": 2, "frost": 3, "rubber": 4, "lode": 5, "ember": 6, "bomb": 7,
-	"twin": 8, "ghost": 9, "glass": 10, "echo": 11, "blood": 12}
+	"twin": 8, "ghost": 9, "glass": 10, "echo": 11, "blood": 12, "dash": 13, "shade": 14}
 const CENTER := Vector2(1130, 444)
 const HALF := Vector2(13.3, 7.3)      # table size in units, wood included, for a full-size table
 
@@ -36,6 +36,12 @@ var _bits: Array = []
 var _rings: Array = []
 var _gate_h: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 var called := -1                      # pocket named for the 8
+var lot := -1                         # id of the ball up for auction
+var clock := -1.0                     # seconds left on this shot, or below 0 for no clock
+var clock_full := 20.0
+var lamp := 0.0                       # how far the lamp reaches; 0 when the lights are on
+var _lamp_box: Control
+var _lamp: Pen
 var _bumped := {}
 var _awake := false
 var _c := {}                          # how to draw the cue
@@ -48,6 +54,12 @@ func _ready() -> void:
 	_guide = _pen(_draw_guide)
 	_balls = Node2D.new()
 	add_child(_balls)
+	_lamp_box = Control.new()
+	_lamp_box.clip_contents = true
+	_lamp_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_lamp_box)
+	_lamp = Pen.new(_draw_lamp)
+	_lamp_box.add_child(_lamp)
 	_gates = _pen(_draw_gates)
 	_cue = _pen(_draw_cue)
 	_fx = _pen(_draw_fx)
@@ -69,6 +81,13 @@ func build(state: PoolSim, act_i: int) -> void:
 	_bits.clear()
 	_rings.clear()
 	_awake = false
+	lot = -1
+	clock = -1.0
+	lamp = 0.0
+	_lamp_box.visible = false
+	_lamp_box.position = at(Vector2(-sim.hx, -sim.hy))
+	_lamp_box.size = Vector2(sim.hx, sim.hy) * 2 * s
+	_lamp.position = -_lamp_box.position
 	for i in 6:
 		_gate_h[i] = 1.0 if sim.closed[i] else 0.0
 	guide_clear()
@@ -154,6 +173,42 @@ func _round_line(c: CanvasItem, r: Rect2, rad: float, col: Color, w: float) -> v
 
 func rebuild_things() -> void:
 	_things.queue_redraw()
+	_table.queue_redraw()
+
+
+func set_lamp(r: float) -> void:
+	lamp = r
+	_lamp_box.visible = r > 0.0
+
+
+func _draw_lamp(c: Pen) -> void:
+	## Everything on the cloth past the lamplight, as one very thick ring.
+	if sim == null or lamp <= 0.0:
+		return
+	var o := at(sim.cue().pos)
+	var r := lamp * s
+	const W := 2400.0
+	c.draw_arc(o, r + W / 2, 0, TAU, 96, Data.INK, W, false)
+	for i in 36:
+		var d := Vector2.from_angle(TAU * i / 36.0)
+		c.draw_colored_polygon(PackedVector2Array([o + d.rotated(-0.05) * (r + 2), o + d.rotated(0.05) * (r + 2), o + d * (r - (24 if i % 2 else 13))]), Data.INK)
+
+
+func set_clock(left: float, full: float) -> void:
+	clock = left
+	clock_full = full
+	_things.queue_redraw()
+
+
+func _draw_clock(c: Pen) -> void:
+	var o := at(Vector2.ZERO)
+	var r := 2.6 * s
+	var col := Data.RED if clock < 5.0 else Data.PAPER
+	for i in 12:
+		var d := Vector2.from_angle(TAU * i / 12.0)
+		c.draw_line(o + d * r * 1.1, o + d * r * (1.24 if i % 3 else 1.32), Color(Data.PAPER, 0.5), 5)
+	c.draw_arc(o, r, -PI / 2, -PI / 2 + TAU * clampf(clock / clock_full, 0.0, 1.0), 72, col, 13, true)
+	c.draw_string(Ui.font("league"), o + Vector2(-r, 52), str(ceili(clock)), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 150, Color(col, 0.8))
 
 
 func _blob(p: Vector2, r: float, rough: float, n := 26) -> PackedVector2Array:
@@ -170,6 +225,8 @@ func _draw_things(c: Pen) -> void:
 		return
 	var P := Data.PAPER
 	var K := Data.INK
+	if clock >= 0.0:
+		_draw_clock(c)
 	if sim.tilt.length() > 0.1:       # arrows run downhill
 		var d := sim.tilt.normalized()
 		for i in range(-2, 3):
@@ -234,6 +291,18 @@ func _draw_things(c: Pen) -> void:
 					var d := Vector2.from_angle(TAU * i / 12)
 					c.draw_line(o + d * r * 0.62, o + d * r * 0.86, K, 5)
 				c.draw_circle(o, r * 0.5, K, false, 4, true)
+			"stone":
+				var w := r * 1.0
+				var sh := func(off: Vector2, g: float) -> PackedVector2Array:
+					var q := PackedVector2Array([o + off + Vector2(w + g, r + g), o + off + Vector2(-w - g, r + g)])
+					for i in 13:
+						q.append(o + off + Vector2(0, -r * 0.35) + Vector2.from_angle(PI + PI * i / 12.0) * (w + g))
+					return q
+				c.draw_colored_polygon(sh.call(Vector2(5, 7), 4.0), K)
+				c.draw_colored_polygon(sh.call(Vector2.ZERO, 4.0), K)
+				c.draw_colored_polygon(sh.call(Vector2.ZERO, -1.0), P)
+				c.draw_line(o + Vector2(0, -r * 0.95), o + Vector2(0, r * 0.55), K, 5)
+				c.draw_line(o + Vector2(-r * 0.45, -r * 0.45), o + Vector2(r * 0.45, -r * 0.45), K, 5)
 			"mill":
 				var d := Vector2.from_angle(t.ang) * r
 				c.draw_line(o - d + Vector2(4, 6), o + d + Vector2(4, 6), K, 30)
@@ -244,6 +313,11 @@ func _draw_things(c: Pen) -> void:
 					c.draw_line(q - d.normalized().rotated(0.8) * 9, q + d.normalized().rotated(0.8) * 9, K, 5)
 				c.draw_circle(o, 25, K, true, -1, true)
 				c.draw_circle(o, 11, Data.RED, true, -1, true)
+
+
+func set_lot(id: int) -> void:
+	lot = id
+	_gates.queue_redraw()
 
 
 func set_called(i: int) -> void:
@@ -259,6 +333,24 @@ func _draw_gates(c: Pen) -> void:
 		c.draw_circle(o, sim.pocket_r[called] * s + 5, Data.CARD, false, 13, true)
 		c.draw_circle(o, 23, Data.CARD, true, -1, true)
 		c.draw_string(Ui.font("league"), o + Vector2(-23, 16), "8", HORIZONTAL_ALIGNMENT_CENTER, 46, 42, Data.INK)
+	for b in sim.balls:
+		if b.id == lot and b.active:
+			var p := at(b.pos)
+			c.draw_arc(p, PoolSim.R * s + 13, 0, TAU, 40, Data.INK, 14, true)
+			c.draw_arc(p, PoolSim.R * s + 13, 0, TAU, 40, Data.CARD, 8, true)
+			var up := -1.0 if b.pos.y > -sim.hy + 1.6 else 1.0
+			var tag := Rect2(p + Vector2(-34, 62 * up - 22), Vector2(68, 44))
+			c.draw_rect(tag.grow(4), Data.INK)
+			c.draw_rect(tag, Data.CARD)
+			c.draw_string(Ui.font("league"), tag.position + Vector2(0, 37), "X2", HORIZONTAL_ALIGNMENT_CENTER, 68, 40, Data.RED)
+	for i in 6:
+		if sim.tight[i] < 0.99:      # the Tailor's stitches
+			var o := at(sim.pockets[i])
+			var r := sim.pocket_r[i] * s + 4
+			for k in 10:
+				var d := Vector2.from_angle(TAU * k / 10.0)
+				c.draw_line(o + d * r, o + d * (r + 13), Data.INK, 9)
+				c.draw_line(o + d * (r + 1), o + d * (r + 12), Data.CARD, 4)
 	for i in 6:
 		var k := _gate_h[i]
 		if k < 0.02:
@@ -318,6 +410,8 @@ func sync(delta := 0.0) -> void:
 	if sim.moving and sim.things.any(func(t): return t.t == "mill"):
 		_things.queue_redraw()
 	_shadows.queue_redraw()
+	if lamp > 0.0:
+		_lamp.queue_redraw()
 
 
 func _draw_shadows(c: Pen) -> void:
@@ -380,6 +474,8 @@ func _draw_cue(c: Pen) -> void:
 		var b := o + off + d * x1 * k
 		c.draw_colored_polygon(PackedVector2Array([a + side * w.call(x0), b + side * w.call(x1), b - side * w.call(x1), a - side * w.call(x0)]), col)
 	draw.call(Vector2(5, 8) * (1.0 + 2.5 * sin(up)), 0.0, 620.0, Color(Data.INK, 0.45))
+	if lamp > 0.0:      # a black cue in a black room needs an edge
+		draw.call(Vector2.ZERO, -4.0, 624.0, Data.PAPER, 6.0)
 	draw.call(Vector2.ZERO, -2.0, 622.0, Data.INK, 3.0)
 	draw.call(Vector2.ZERO, 0.0, 16.0, Data.PAPER)
 	draw.call(Vector2.ZERO, 18.0, 616.0, cue.color)

@@ -1,7 +1,8 @@
 extends SceneTree
 ## Plays whole runs through the real screens, clicking the real buttons. Headless:
 ## godot --headless --path . -s tools/e2e.gd -- runs=5
-## rig=long wins every table at once with that cue, to check the way out.
+## rig=long wins every table at once with that cue, to check the way out. Add `whole` to have the night
+## remembered already, or `stay` to turn down the stairs and keep going to circle 21.
 var m: Node
 var R: Node
 
@@ -23,8 +24,12 @@ func _initialize() -> void:
 	S.s.stake = 2
 	var runs := 5
 	var rig := ""
+	var stay := false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("runs="): runs = int(a.substr(5))
+		if a == "stay": stay = true
+		if a == "whole":
+			for q: Array in load("res://scripts/story.gd").NIGHT: S.s.bosses[q[0]] = {"met": 2, "beat": 2, "lost": 0, "last": "won", "said": "a"}
 		if a.begins_with("rig="): rig = a.substr(4)
 	Engine.time_scale = 12.0
 	Engine.max_fps = 0
@@ -81,6 +86,9 @@ func _initialize() -> void:
 		var bs := buttons(m.overlay if m.overlay else cur)
 		bs = bs.filter(func(b): return not (b is Button and b.text in ["QUIT", "MENU", "TITLE", "BACK", "SETTINGS", "HOW TO PLAY", "THAT NIGHT"]))
 		if bs.is_empty(): continue
+		var fork := bs.filter(func(b): return b is Button and b.text.to_upper() == ("STAY AND PLAY" if stay else "UP THE STAIRS"))
+		if fork: bs = fork
+		if R.floor_i > 20: print("DEEP ENOUGH endless=", R.endless); quit(); return
 		var b: BaseButton = bs[randi() % bs.size()]
 		b.pressed.emit()
 	print("screens ", hist, " talks ", talks, " endings ", S.s.endings, " remembered ", load("res://scripts/story.gd").remembered())

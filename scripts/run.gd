@@ -8,6 +8,7 @@ var active := false
 var cue := "house"
 var stake := 0
 var strict := false     # after a scratch, shoot from behind the line; call the pocket for the 8
+var endless := false    # no way out: the circles go on until your souls run out
 var floor_i := 0
 var souls := 3
 var cash := 4
@@ -25,9 +26,12 @@ var new_unlocks: Array[String] = []
 const MAX_CHARMS := 6
 const MAX_HEXES := 3
 const MAX_SOULS := 5
+const ENDLESS_STEP := 1.16
+const ENDLESS_PULL := 0.012
+const TAB := 10         # how far The Tab lets you owe
 
 
-func start(cue_id: String, stake_level := 0, seed_v := 0, strict_rules := false) -> void:
+func start(cue_id: String, stake_level := 0, seed_v := 0, strict_rules := false, no_exit := false) -> void:
 	if seed_v:
 		rng.seed = seed_v
 	else:
@@ -36,6 +40,7 @@ func start(cue_id: String, stake_level := 0, seed_v := 0, strict_rules := false)
 	cue = cue_id
 	stake = stake_level
 	strict = strict_rules
+	endless = no_exit
 	floor_i = 0
 	souls = Data.CUES[cue].souls
 	cash = 4
@@ -61,9 +66,10 @@ func start(cue_id: String, stake_level := 0, seed_v := 0, strict_rules := false)
 	Save.write()
 
 
+## Which of the three rooms you're in. Past circle nine they come round again.
 func act() -> int:
 	@warning_ignore("integer_division")
-	return floor_i / 3
+	return (floor_i % 9) / 3
 
 
 func is_boss() -> bool:
@@ -71,7 +77,19 @@ func is_boss() -> bool:
 
 
 func base_debt() -> int:
-	return int(Data.DEBTS[floor_i] * (1.0 + 0.2 * stake))
+	var d := float(Data.DEBTS[mini(floor_i, 8)])
+	var past := floor_i - 8
+	if past > 0:      # below circle nine every debt grows on the last one, a little faster each time
+		d = roundf(d * pow(ENDLESS_STEP, past) * (1.0 + ENDLESS_PULL * past * past) / 10.0) * 10.0
+	return int(d * (1.0 + 0.2 * stake))
+
+
+func circle_name() -> String:
+	return Data.CIRCLES[floor_i % 9]
+
+
+func circle_title() -> String:
+	return "Circle %d: %s" % [floor_i + 1, circle_name()]
 
 
 # --- Charms ---
@@ -136,6 +154,23 @@ func tail_mult() -> int:
 	return clampi(cash / 4, 0, 8)
 
 
+func coat_mult() -> int:
+	return 3 * (MAX_CHARMS - charms.size())
+
+
+func goods_mult() -> int:
+	@warning_ignore("integer_division")
+	return rack.filter(func(b): return b.kind != "plain").size() / 2
+
+
+func skeleton_mult() -> int:
+	return clampi(2 * (14 - rack.size()), 0, 8)
+
+
+func clean_x() -> float:
+	return 1.0 + 0.2 * int(charm("clean").get("n", 0))
+
+
 ## Order matters: Cracked Mirror copies whatever is on its left.
 func move_charm(from: int, to: int) -> void:
 	charms.insert(to, charms.pop_at(from))
@@ -147,7 +182,7 @@ func roll_charm(rarity := 0, exclude: Array = []) -> String:
 	for attempt in 40:
 		var r := rarity
 		if r == 0:
-			var x := rng.randi_range(1, 100) - floor_i * 2
+			var x := rng.randi_range(1, 100) - mini(floor_i, 12) * 2
 			r = 3 if x <= 7 else (2 if x <= 38 else 1)
 		var pool := Data.CHARMS.keys().filter(func(k):
 			return Data.CHARMS[k].r == r and not k in owned and not k in exclude \
@@ -198,8 +233,16 @@ func price(base: int) -> int:
 	return maxi(1, roundi(p))
 
 
+func money() -> String:
+	return "$%d" % cash if cash >= 0 else "-$%d" % -cash
+
+
+func can_pay(amount: int) -> bool:
+	return cash + TAB * count("tab") >= amount
+
+
 func pay(amount: int) -> bool:
-	if cash < amount:
+	if not can_pay(amount):
 		return false
 	cash -= amount
 	stats.spent += amount
@@ -207,9 +250,17 @@ func pay(amount: int) -> bool:
 	return true
 
 
-func lose_soul() -> void:
+## False if something took the loss for you.
+func lose_soul() -> bool:
+	if souls == 1:
+		for i in charms.size():
+			if charms[i].id == "burnt":
+				charms.remove_at(i)
+				changed.emit()
+				return false
 	souls -= 1
 	changed.emit()
+	return true
 
 
 func gain_soul() -> void:
@@ -226,7 +277,7 @@ const KEEP := ["cue", "stake", "floor_i", "souls", "cash", "charms", "hexes", "r
 func save_run(doors: Array) -> void:
 	if not Save.enabled:
 		return
-	var d := {"v": 1, "doors": doors, "strict": strict, "seed": rng.seed, "state": rng.state}
+	var d := {"v": 1, "doors": doors, "strict": strict, "endless": endless, "seed": rng.seed, "state": rng.state}
 	for k: String in KEEP:
 		d[k] = get(k)
 	var f := FileAccess.open(RUN_PATH, FileAccess.WRITE)
@@ -247,6 +298,7 @@ func load_run() -> Array:
 		else:
 			set(k, d[k])
 	strict = d.get("strict", false)      # runs saved before 1.5 have no such rule
+	endless = d.get("endless", false)
 	rng.seed = d.seed
 	rng.state = d.state
 	new_unlocks = []
@@ -270,6 +322,8 @@ func roll_doors() -> Array[Dictionary]:
 	if is_boss():
 		# whoever you've met least, so their stories move on together
 		var pool := Data.BOSSES.keys().filter(func(k): return Data.BOSSES[k].act == act())
+		if floor_i > 8 and act() < 2:      # further down, anyone might be waiting
+			pool = Data.BOSSES.keys().filter(func(k): return Data.BOSSES[k].act < 2)
 		var least: int = pool.map(func(k): return Story.rec(k).met).min()
 		pool = pool.filter(func(k): return Story.rec(k).met == least)
 		out.append({"boss": pool[rng.randi_range(0, pool.size() - 1)], "layout": "classic", "mod": "none", "reward": "charm"})
@@ -290,7 +344,7 @@ func roll_doors() -> Array[Dictionary]:
 
 
 func door_debt(d: Dictionary) -> int:
-	var x := base_debt() * debt_mult * float(Data.LAYOUTS[d.layout].debt)
+	var x := base_debt() * debt_mult * float(Data.LAYOUTS[d.layout].debt) * pow(0.9, count("fingers"))
 	if d.mod == "rich":
 		x *= 1.3
 	elif d.mod == "cursed":
@@ -306,6 +360,9 @@ func door_cash(d: Dictionary) -> int:
 
 func roll_event() -> String:
 	var pool := Data.EVENTS.keys().filter(func(k): return not k in seen_events)
+	if pool.is_empty() and floor_i > 8:      # strangers get back in the queue
+		seen_events.clear()
+		pool = Data.EVENTS.keys()
 	if pool.is_empty():
 		return ""
 	var e: String = pool[rng.randi_range(0, pool.size() - 1)]

@@ -29,6 +29,9 @@ var probe_key := ""
 var sway := 0.0
 var _acc := 0.0
 var _roll_time := 0.0
+var theirs := false        # the balls rolling now are the boss's doing
+var clock := 0.0           # the Clockmaker: seconds left on this shot
+var _tocked := 99
 
 # displayed values
 var d_score := 0.0
@@ -127,7 +130,7 @@ func _build_hud() -> void:
 	t.size = Vector2(320, 80)
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_put(t, 20, 2)
-	var rule: String = boss.rule if boss else Data.LAYOUTS[rules.door.layout].desc
+	var rule: String = (boss.rule.replace("20", str(int(_clock_full()))) if rules.boss == "clockmaker" else boss.rule) if boss else Data.LAYOUTS[rules.door.layout].desc
 	if rules.door.mod != "none":
 		rule += " [b]%s.[/b]" % Data.DOOR_MODS[rules.door.mod].name
 	var cr := Ui.wrap("[b]Circle %d.[/b] %s" % [Run.floor_i + 1, rule], 23, 316)
@@ -233,7 +236,7 @@ func _num(p: Control, y: float, fs: int) -> Label:
 func _refresh_all() -> void:
 	l_debt.text = _n(rules.debt)
 	l_score.text = _n(int(d_score))
-	var lv := d_score >= rules.debt
+	var lv := d_score >= rules.wake()
 	l_score.add_theme_color_override("font_color", Data.GREEN if lv else Data.INK)
 	view.set_awake(lv and rules.phase != TableRules.Phase.WON)
 	_show_heat()
@@ -242,7 +245,7 @@ func _refresh_all() -> void:
 
 func _show_heat() -> void:
 	## Between shots the bottom line of the tab says what the next shot has going for it.
-	if d_score >= rules.debt:
+	if d_score >= rules.wake():
 		l_what.text = "SINK THE 8"
 		l_shot.text = ""
 	else:
@@ -264,7 +267,7 @@ func _fit_shot(t: String) -> void:
 func _refresh_side() -> void:
 	matches.show_strokes(rules.strokes, rules.max_strokes, "FREE BREAK" if rules.breaking else ("%d STROKE%s" % [rules.strokes, "" if rules.strokes == 1 else "S"]))
 	view.heat = rules.heat
-	l_cash.text = "$%d" % Run.cash
+	l_cash.text = Run.money()
 	for c in souls.get_children():
 		c.queue_free()
 	for i in maxi(Run.souls, 0):
@@ -428,6 +431,7 @@ func _popup(t: String, p: Vector2, col: Color, fs := 38) -> void:
 
 func _to_aim() -> void:
 	Sfx.play("chalk", -16)
+	theirs = false
 	fs_key = ""
 	probe_key = ""
 	power = 0
@@ -439,7 +443,50 @@ func _to_aim() -> void:
 	else:
 		_aim_or_call()
 	view.set_called(rules.called)
+	view.set_lot(rules.lot)
+	if rules.boss == "clockmaker" and not rules.breaking:
+		clock = _clock_full()
+		_tocked = 99
 	_hint()
+
+
+func _clock_full() -> float:
+	return TableRules.CLOCK * (2.0 if Save.s.slow_clock else 1.0)
+
+
+## The Clockmaker counts while you think, and nothing else does.
+func _tick(delta: float) -> void:
+	if rules.boss != "clockmaker" or rules.breaking:
+		return
+	if not state in [S.AIM, S.CHARGE, S.PLACE, S.CALL]:
+		view.set_clock(-1.0, 1.0)
+		return
+	if main.busy():
+		return
+	clock -= delta
+	view.set_clock(maxf(clock, 0.0), _clock_full())
+	if clock < 5.0 and ceili(clock) != _tocked:
+		_tocked = ceili(clock)
+		Sfx.play("tock", -4)
+	if clock <= 0.0:
+		_time_up()
+
+
+func _time_up() -> void:
+	state = S.PLAY
+	power = 0.0
+	view.guide_clear()
+	view.hide_cue()
+	_hint()
+	var r := rules.time_up()
+	Sfx.play("toll", -4, 1.3)
+	_popup("TIME!  -1 STROKE", TableView.CENTER, Data.RED, 64)
+	_refresh_all()
+	await _wait(1.0)
+	for t: String in r.notes:
+		_popup(t, TableView.CENTER, Data.GREEN, 54)
+		await _wait(0.8)
+	await _next()
 
 
 func _aim_or_call() -> void:
@@ -481,7 +528,7 @@ func _hint() -> void:
 				else "Hold left mouse, pull back, let go.  Click a pocket to change your call" if rules.called >= 0 \
 				else "Hold left mouse, pull back, let go.  Wheel: fine aim  WASD: spin  Q E: cue angle")
 		S.CHARGE: _set_hint("Release to shoot.  Right-click to cancel")
-		S.ROLL: _set_hint("Hold Space to fast-forward")
+		S.ROLL: _set_hint("Right-click to pull the leash.  Hold Space to fast-forward" if rules.can_leash() and not theirs else "Hold Space to fast-forward")
 		_: _set_hint("")
 
 
@@ -518,6 +565,12 @@ func _unhandled_input(e: InputEvent) -> void:
 				state = S.AIM
 				power = 0
 				_hint()
+			elif state == S.ROLL and not theirs:
+				if rules.leash():
+					Sfx.play("chop", -8, 1.5)
+					view.shockwave(rules.sim.cue().pos, 1.3, Data.RED)
+					_popup("HEEL!", view.to_screen(rules.sim.cue().pos), Data.RED, 44)
+					_hint()
 			elif state in [S.AIM, S.CALL] and rules.ball_in_hand:
 				state = S.PLACE
 				view.set_called(rules.called)
@@ -542,7 +595,7 @@ func _use_hex(i: int) -> void:
 	_popup(Data.HEXES[id].name, TableView.CENTER, Data.INK, 60)
 	if id == "rewind":
 		d_score = rules.score
-	if id == "graves":
+	if id in ["graves", "rewind"]:
 		view.build(rules.sim, Run.act())
 	if id == "midas":
 		Sfx.play("coin")
@@ -616,6 +669,9 @@ func _process(delta: float) -> void:
 		if strike_t >= 0.07:
 			strike_t = -1.0
 			_fire()
+	_tick(delta)
+	var dark: bool = rules.boss == "lamplighter" and not rules.breaking and not rules.foresight and state in [S.AIM, S.CHARGE, S.PLACE, S.CALL]
+	view.set_lamp(TableRules.LAMP if dark else 0.0)
 	view.sync(delta)
 
 
@@ -651,6 +707,8 @@ func _guide(dir: Vector2) -> void:
 	var reach := 17.0 * float(Data.CUES[Run.cue].aim)
 	if Run.has("lens"):
 		reach *= 2.0
+	if view.lamp > 0.0:
+		reach = minf(reach, view.lamp)      # the line mustn't give away what's in the dark
 	if angle_w.lift > 3.0:
 		_guide_raised(dir, reach * (1.0 - 0.35 * angle_w.lift / 80.0))
 	else:
@@ -832,7 +890,10 @@ func _roll(delta: float) -> void:
 		rules.sim.advance(1.0 / 120.0)
 	_events()
 	if not rules.sim.moving:
-		_resolve()
+		if theirs:
+			_resolve_theirs()
+		else:
+			_resolve()
 
 
 func _events() -> void:
@@ -917,7 +978,7 @@ func _resolve() -> void:
 			_popup(b.text, view.to_screen(b.pos) if b.has("pos") else TableView.CENTER, Data.GREEN)
 			Sfx.play("coin", -4)
 	for t: String in r.notes:
-		_popup(t, TableView.CENTER, Data.RED if t != "PARDONED" else Data.GREEN, 54)
+		_popup(t, TableView.CENTER, Data.GREEN if t == "PARDONED" or ":" in t and not "BLOOD" in t else Data.RED, 54)
 		if "SHATTERS" in t:
 			Sfx.play("glass")
 		await _wait(0.55)
@@ -942,6 +1003,14 @@ func _resolve() -> void:
 				_popup("CHOP! THE %d IS GONE" % b.num, view.to_screen(b.pos), Data.RED, 54)
 		view.sync()
 		await _wait(0.8)
+	if r.stolen != "":
+		Sfx.play("card", 0, 0.8)
+		_popup("%s? GONE." % Data.CHARMS[r.stolen].name, TableView.CENTER, Data.RED, 54)
+		await _wait(0.7)
+	elif r.returned != "":
+		Sfx.play("coin")
+		_popup("%s, RETURNED" % Data.CHARMS[r.returned].name, TableView.CENTER, Data.GREEN, 54)
+		await _wait(0.7)
 	match r.eight:
 		"golden":
 			_banner("8 on the break! +$8", Data.GREEN, 1.2)
@@ -951,7 +1020,7 @@ func _resolve() -> void:
 			_banner("TOO SOON", Data.RED, 1.1)
 			Sfx.play("toll", 0, 1.0, true)
 			view.shake = 1.0
-			_popup("The 8 wasn't awake yet. -1 soul.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
+			_popup("The 8 wasn't awake yet." + (" -1 soul." if r.soul_lost else ""), TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
 			await _wait(1.9)
 		"spoiled":
 			_banner("SPOILED", Data.RED, 1.0)
@@ -961,7 +1030,7 @@ func _resolve() -> void:
 			_banner("Wrong pocket", Data.RED, 1.0)
 			Sfx.play("toll", 0, 1.0, true)
 			view.shake = 1.0
-			_popup("Not the one you called. The 8 comes back. -1 soul.", TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
+			_popup("Not the one you called. The 8 comes back." + (" -1 soul." if r.soul_lost else ""), TableView.CENTER + Vector2(0, 170), Data.CARD, 44)
 			await _wait(1.8)
 		"uncalled":
 			_banner("Not called", Data.INK, 1.0)
@@ -974,7 +1043,7 @@ func _resolve() -> void:
 		Sfx.play("eight", 0, 1, true)
 		Sfx.heat(true)
 		view.shockwave(rules.sim.eight().pos, 4.0, Data.PAPER)
-		_banner("The 8 wakes", Data.INK, 1.0)
+		_banner("The 8 wakes" if rules.boss != "you" else "One ball left", Data.INK, 1.0)
 		await _wait(1.5)
 	if r.rerack:
 		_banner("Re-rack", Data.GREEN, 0.6)
@@ -986,8 +1055,16 @@ func _resolve() -> void:
 		Sfx.play("scratch", 2, 0.8)
 		_say(Data.BOSSES.scratch.phase[rules.boss_phase])
 		await _wait(2.2)
+	await _next()
+
+
+func _next() -> void:
+	## Whatever the table has come to: another shot, their shot, or the end of it.
 	match rules.phase:
 		TableRules.Phase.AIM:
+			if rules.their_turn:
+				_their_shot()
+				return
 			if rules.strokes == 1:
 				_popup("LAST STROKE", TableView.CENTER, Data.RED, 64)
 				Sfx.play("toll", -10, 1.4)
@@ -999,7 +1076,7 @@ func _resolve() -> void:
 			view.set_awake(false)
 			for i in 6:
 				view.burst(rules.sim.pockets[i], [Data.RED, Data.PAPER, Data.INK][i % 3], 50, 13, 1.4, 1.2)
-			_banner("Debt paid", Data.GREEN, 1.6)
+			_banner("Debt paid" if rules.boss != "you" else "Straight in", Data.GREEN, 1.6)
 			await _wait(2.2)
 			finished.emit(rules.phase)
 		TableRules.Phase.ESCAPED:
@@ -1014,6 +1091,50 @@ func _resolve() -> void:
 			_banner("OUT OF STROKES" if Run.souls > 0 or rules.strokes <= 0 else "NO SOULS LEFT", Data.RED, 1.8)
 			await _wait(2.6)
 			finished.emit(rules.phase)
+
+
+func _their_shot() -> void:
+	theirs = true
+	var a := rules.their_go()
+	var c := rules.sim.cue()
+	view.sync()
+	_popup("HER SHOT" if rules.boss == "hustler" else "YOUR SHOT, AGAIN", TableView.CENTER, Data.INK, 60)
+	var t := 0.0
+	while t < 1.0:
+		await get_tree().process_frame
+		if not main.busy():
+			t += get_process_delta_time() / (0.45 if speedup or Save.s.fast else 1.0)
+		view.show_cue(c.pos, a.d, 0.3 + sin(minf(t, 0.92) / 0.92 * PI) * 2.2, a.s.limit_length(1.0), a.l)
+	rules.strike_theirs(a)
+	Sfx.play("strike", -4, 0.85)
+	_roll_time = 0
+	_acc = 0
+	state = S.ROLL
+	_hint()
+	get_tree().create_timer(0.25).timeout.connect(func():
+		if is_instance_valid(view) and state not in [S.AIM, S.CHARGE]: view.hide_cue())
+
+
+func _resolve_theirs() -> void:
+	state = S.PLAY
+	_hint()
+	view.hide_cue()
+	var r := rules.finish_theirs()
+	view.sync()
+	if r.added > 0:
+		Sfx.play("deny", -2)
+		_popup("%s  DEBT +%s" % [" AND ".join(r.balls.map(func(n): return "THE %d" % n)), _n(r.added)], TableView.CENTER, Data.RED, 60)
+		_refresh_all()
+		Ui.punch(l_debt, 1.3)
+		await _wait(1.1)
+	if r.scratch:
+		_popup("HER SCRATCH. BALL IN HAND" if rules.boss == "hustler" else "BALL IN HAND", TableView.CENTER, Data.GREEN, 54)
+		await _wait(0.8)
+	if r.rerack:
+		_banner("Re-rack", Data.GREEN, 0.6)
+		Sfx.play("pocket")
+		await _wait(0.9)
+	await _next()
 
 
 func _play_beats(r: Dictionary) -> void:

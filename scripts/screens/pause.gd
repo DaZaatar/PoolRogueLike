@@ -15,7 +15,7 @@ func _ready() -> void:
 	Ui.sheet(self)
 	var p := PanelContainer.new()
 	add_child(Ui.center(p))
-	var v := Ui.vbox(16)
+	var v := Ui.vbox(13)
 	v.custom_minimum_size.x = 720
 	p.add_child(v)
 	v.add_child(Ui.script("Settings" if not Run.active else "Paused", 110, Data.RED, HORIZONTAL_ALIGNMENT_CENTER))
@@ -38,7 +38,7 @@ func _ready() -> void:
 			Save.write())
 		h.add_child(s)
 		v.add_child(h)
-	for k: Array in [["Fullscreen (F11)", "fullscreen"], ["Screen shake", "shake"], ["Fast animations", "fast"], ["Worn print effect", "press"]]:
+	for k: Array in [["Fullscreen (F11)", "fullscreen"], ["Screen shake", "shake"], ["Fast animations", "fast"], ["Worn print effect", "press"], ["Clockmaker gives 40 seconds", "slow_clock"]]:
 		var h := Ui.hbox(16)
 		var l := Ui.poster(k[0], 40)
 		l.size_flags_horizontal = SIZE_EXPAND_FILL

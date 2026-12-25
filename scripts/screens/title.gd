@@ -34,7 +34,7 @@ func _ready() -> void:
 		l.position = Vector2(866, y)
 		y += 122
 	Ui.block(self, Rect2(866, 652, 1010, 8), Data.INK)
-	var sub := Ui.label("You died owing the Devil. He plays pool. So do you." if Story.remembered() < 12 else "You had it straight in. You'd do it again.", 34, Data.INK, "barlow700")
+	var sub := Ui.label("You died owing the Devil. He plays pool. So do you." if not Story.whole_night() else "You had it straight in. You'd do it again.", 34, Data.INK, "barlow700")
 	add_child(sub)
 	sub.position = Vector2(866, 672)
 	var items := []
@@ -55,6 +55,7 @@ func _ready() -> void:
 		b.custom_minimum_size = Vector2(324 if g.columns == 3 else 496, 98)
 		g.add_child(b)
 	if Save.s.runs > 0:
-		var st := Ui.label("Runs %d     Wins %d     Deepest circle %d     Best shot %s" % [Save.s.runs, Save.s.wins, mini(9, Save.s.best_floor + 1), TableScreen._n(Save.s.best_shot)], 26, Data.DIM, "barlow700")
+		var deep: String = "Deepest circle %d" % mini(9, Save.s.best_floor + 1) if Save.s.best_endless < 10 else "Endless best: circle %d" % Save.s.best_endless
+		var st := Ui.label("Runs %d     Wins %d     %s     Best shot %s" % [Save.s.runs, Save.s.wins, deep, TableScreen._n(Save.s.best_shot)], 26, Data.DIM, "barlow700")
 		add_child(st)
 		st.position = Vector2(866, 990)

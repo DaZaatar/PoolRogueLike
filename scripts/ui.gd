@@ -298,6 +298,10 @@ static func charm_tip(id: String, entry := {}, footer := "") -> Array:
 			"bones": body += "\nNow: [b]+%d[/b] points." % (int(entry.n) / 4)
 			"tips": body += "\n[b]%d[/b] to go." % (4 - int(entry.n) % 4)
 			"tail": body += "\nNow: [b]+%d[/b] mult." % Run.tail_mult()
+			"coat": body += "\nNow: [b]+%d[/b] mult." % Run.coat_mult()
+			"goods": body += "\nNow: [b]+%d[/b] mult." % Run.goods_mult()
+			"skeleton": body += "\nNow: [b]+%d[/b] mult." % Run.skeleton_mult()
+			"clean": body += "\nNow: [b]x%s[/b]." % String.num(Run.clean_x(), 1)
 			"mirror":
 				var i := Run.charms.find(entry)
 				body += "\nReflecting: [b]%s[/b]." % (Data.CHARMS[Run.charms[i - 1].id].name if i > 0 else "nothing")

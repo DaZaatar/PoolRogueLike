@@ -29,6 +29,7 @@ class Ball extends RefCounted:
 	var vz := 0.0
 	var basis := Basis()
 	var burning := false
+	var stirred := false    # has moved since the break
 	var spent := false      # one-shot powers (bomb, twin) already used on this table
 	var deck_index := -1    # which slot of the player's rack this came from
 	# per-shot tracking
@@ -47,6 +48,7 @@ class Ball extends RefCounted:
 		b.spent = spent; b.deck_index = deck_index; b.start = start
 		b.rails = rails; b.bumps = bumps; b.portals = portals
 		b.z = z; b.vz = vz
+		b.stirred = stirred
 		b.hit_by_cue = hit_by_cue; b.portal_cd = portal_cd; b.peak_hit = peak_hit
 		return b
 
@@ -66,9 +68,10 @@ var pockets: Array[Vector2] = []
 var pocket_r: Array[float] = []
 var closed: Array[bool] = []
 var pocket_scale := 1.0
+var tight: Array[float] = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]     # each pocket on its own (the Tailor stitches them up)
 var rail_e := RAIL_E
 
-# Obstacles: {t: bumper|pillar|ice|tar|web|portal|mill|well, p: Vector2, r: float, ...}
+# Obstacles: {t: bumper|pillar|stone|ice|tar|web|portal|mill|well, p: Vector2, r: float, ...}
 var things: Array[Dictionary] = []
 var tilt := Vector2.ZERO
 
@@ -79,6 +82,8 @@ var moving := false
 var first_contact := -1
 var cue_rails_before := 0
 var eight_touched := false
+var cue_i := 0              # which of `balls` is the cue ball this shot; the Twins have two
+var masse_k := 1.0          # how hard a raised cue bends the ball
 var masse := 0.0            # strength of the curve put on this shot
 var bend := 0.0             # how far the cue ball strayed from its line before contact
 var hopped := false         # the cue ball cleared something in the air before contact
@@ -103,19 +108,20 @@ func setup(half_x: float, half_y: float, p_scale := 1.0) -> void:
 
 func build_rails() -> void:
 	segs.clear()
-	var g := 1.12 * pocket_scale      # corner gap along each rail
-	var s := 0.92 * pocket_scale      # side pocket half gap
 	pockets = [Vector2(-hx - 0.28, -hy - 0.28), Vector2(0, -hy - 0.62), Vector2(hx + 0.28, -hy - 0.28),
 		Vector2(-hx - 0.28, hy + 0.28), Vector2(0, hy + 0.62), Vector2(hx + 0.28, hy + 0.28)]
 	pocket_r = []
 	for i in 6:
-		pocket_r.append((0.78 if i % 3 == 1 else 0.86) * pocket_scale)
+		pocket_r.append((0.78 if i % 3 == 1 else 0.86) * pocket_scale * tight[i])
 	if closed.size() != 6:
 		closed = [false, false, false, false, false, false]
 	for sy: float in [-1.0, 1.0]:
 		var y := hy * sy
 		var n := Vector2(0, -sy)
+		var row := 0 if sy < 0.0 else 3
+		var s := 0.92 * pocket_scale * tight[row + 1]      # side pocket half gap
 		for sx: float in [-1.0, 1.0]:
+			var g := 1.12 * pocket_scale * tight[row + (0 if sx < 0.0 else 2)]      # corner gap along each rail
 			var x0 := s * sx
 			var x1 := (hx - g) * sx
 			segs.append(Seg.new(Vector2(x0, y), Vector2(x1, y), n))
@@ -123,8 +129,10 @@ func build_rails() -> void:
 			segs.append(_jaw(Vector2(x1, y), Vector2(x1 + 0.72 * sx, y + 0.9 * sy), Vector2(sx, -sy)))
 	for sx: float in [-1.0, 1.0]:
 		var x := hx * sx
-		segs.append(Seg.new(Vector2(x, -(hy - g)), Vector2(x, hy - g), Vector2(-sx, 0)))
+		var col := 0 if sx < 0.0 else 2
+		segs.append(Seg.new(Vector2(x, -(hy - 1.12 * pocket_scale * tight[col])), Vector2(x, hy - 1.12 * pocket_scale * tight[col + 3]), Vector2(-sx, 0)))
 		for sy: float in [-1.0, 1.0]:
+			var g := 1.12 * pocket_scale * tight[col + (0 if sy < 0.0 else 3)]
 			segs.append(_jaw(Vector2(x, (hy - g) * sy), Vector2(x + 0.9 * sx, (hy - g + 0.72) * sy), Vector2(-sx, sy)))
 
 
@@ -149,7 +157,7 @@ func add_ball(num: int, kind: String, pos: Vector2, deck_index := -1) -> Ball:
 
 
 func cue() -> Ball:
-	return balls[0]
+	return balls[cue_i]
 
 
 func eight() -> Ball:
@@ -157,6 +165,16 @@ func eight() -> Ball:
 		if b.num == 8:
 			return b
 	return null
+
+
+## Stop the cue ball where it is.
+func halt_cue() -> bool:
+	var c := cue()
+	if not moving or not c.active or c.z > 0.0 or c.vel == Vector2.ZERO:
+		return false
+	c.vel = Vector2.ZERO
+	c.w = Vector3.ZERO
+	return true
 
 
 func object_count() -> int:
@@ -172,6 +190,7 @@ func clone() -> PoolSim:
 	s.hx = hx; s.hy = hy; s.pocket_scale = pocket_scale; s.rail_e = rail_e
 	s.segs = segs; s.pockets = pockets; s.pocket_r = pocket_r
 	s.closed = closed.duplicate()
+	s.cue_i = cue_i; s.masse_k = masse_k
 	s.tilt = tilt; s.siren = siren; s.static_charm = static_charm
 	s.next_hit_explodes = next_hit_explodes
 	s._next_id = _next_id
@@ -193,7 +212,7 @@ func strike(dir: Vector2, speed: float, spin: Vector2, lift := 0.0) -> void:
 	var up := sin(deg_to_rad(clampf(lift, 0.0, 80.0)))
 	c.vel = dir * speed
 	var roll := speed / R * 1.25 * spin.y
-	masse = clampf(spin.x * up * 2.5, -2.5, 2.5)
+	masse = clampf(spin.x * up * 2.5, -2.5, 2.5) * masse_k
 	# rolling forward means w = (vz, *, -vx) / R
 	c.w = Vector3(dir.y * roll, -spin.x * speed / R * 0.9, -dir.x * roll) + Vector3(dir.x, 0, dir.y) * masse * speed / R
 	if lift > 12.0:
@@ -585,7 +604,7 @@ func _statics(b: Ball, _h: float) -> void:
 func _obstacles(b: Ball) -> void:
 	for th in things:
 		match th.t:
-			"bumper", "pillar":
+			"bumper", "pillar", "stone":
 				var d: Vector2 = b.pos - th.p
 				var rr: float = th.r + R
 				if d.length_squared() < rr * rr:
@@ -599,7 +618,7 @@ func _obstacles(b: Ball) -> void:
 							b.bumps += 1
 						if b.num == 0 and first_contact < 0 and sp > 0.4:
 							cue_rails_before += 1
-						_event({"t": th.t, "p": th.p + n * th.r, "v": sp, "a": b.id, "at": th.p})
+						_event({"t": "bumper" if th.t == "bumper" else "pillar", "p": th.p + n * th.r, "v": sp, "a": b.id, "at": th.p})
 			"portal":
 				if b.z < 0.2 and b.portal_cd <= 0.0 and b.pos.distance_squared_to(th.p) < th.r * th.r:
 					_event({"t": "portal", "p": th.p, "v": 1.0, "a": b.id})
@@ -700,7 +719,7 @@ func is_free(p: Vector2, ignore: Ball = null) -> bool:
 		if b != ignore and b.active and b.pos.distance_squared_to(p) < 4.02 * R * R:
 			return false
 	for t in things:
-		if t.t in ["bumper", "pillar", "portal"] and t.p.distance_to(p) < t.r + R + 0.02:
+		if t.t in ["bumper", "pillar", "stone", "portal"] and t.p.distance_to(p) < t.r + R + 0.02:
 			return false
 		if t.t == "mill" and t.p.distance_to(p) < t.r + R + 0.25:
 			return false
@@ -740,6 +759,7 @@ func probe(dir: Vector2, speed: float, spin: Vector2, lift: float, reach: float)
 	var s := clone()
 	var c := s.cue()
 	s.balls.assign([c])
+	s.cue_i = 0
 	s.strike(dir, speed, spin, lift)
 	var out := {"pts": [c.pos], "zs": [0.0], "ball": null, "n": Vector2.ZERO, "pocket": -1, "off": false}
 	var gone := 0.0
@@ -754,7 +774,7 @@ func probe(dir: Vector2, speed: float, spin: Vector2, lift: float, reach: float)
 				out.zs.append(0.0)
 			break
 		for b in balls:
-			if b.num == 0 or not b.active:
+			if b.id == c.id or not b.active:
 				continue
 			var d := b.pos - c.pos
 			if d.length_squared() + c.z * c.z < 4.0 * R * R:
@@ -807,7 +827,7 @@ func trace(o: Vector2, d: Vector2, ignore: Ball) -> Dictionary:
 		if te < best.t:
 			best = {"t": te, "kind": "rail", "n": (o + d * te - s.a).normalized()}
 	for th in things:
-		if th.t == "bumper" or th.t == "pillar":
+		if th.t in ["bumper", "pillar", "stone"]:
 			var t := _ray_circle(o, d, th.p, th.r + R)
 			if t < best.t:
 				best = {"t": t, "kind": "rail", "n": (o + d * t - th.p).normalized()}

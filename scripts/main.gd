@@ -133,7 +133,7 @@ func choose_cue() -> void:
 
 
 func start_run(cue: String, stake: int) -> void:
-	Run.start(cue, stake, 0, Save.s.strict)
+	Run.start(cue, stake, 0, Save.s.strict, Save.s.endless)
 	doors()
 
 
@@ -202,14 +202,17 @@ func _table_done(phase: int, t: TableScreen) -> void:
 	Run.floor_i += 1
 	Save.s.best_floor = maxi(Save.s.best_floor, Run.floor_i)
 	Save.write()
-	if Run.floor_i >= 9:
+	if boss == "you":
+		go(func(): return TalkScreen.new(self, boss, after, "Up the stairs", ending.bind(true, "you")))
+		return
+	if Run.floor_i == 9:
 		Save.s.wins += 1
 		if Run.stake >= Save.s.stake:
 			Save.s.stake = mini(5, Run.stake + 1)
 		Run.check_unlocks("win")
-		Save.write()
-		go(func(): return TalkScreen.new(self, boss, after, "Up the stairs", ending.bind(true)))
-		return
+	if Run.endless:
+		Save.s.best_endless = maxi(Save.s.best_endless, Run.floor_i + 1)
+	Save.write()
 	var rules := t.rules
 	var reward := func():
 		go(func():
@@ -217,8 +220,29 @@ func _table_done(phase: int, t: TableScreen) -> void:
 			return RewardScreen.new(self, pay, rules, phase == TableRules.Phase.WON, door))
 	if after.is_empty():
 		reward.call()
+	elif Run.floor_i == 9 and not Run.endless:
+		go(func():
+			var talk := TalkScreen.new(self, boss, after, "Up the stairs", up_the_stairs)
+			talk.other = ["Stay and play", stay.bind(reward)]
+			talk.note = "Stay, and the circles go on for ever. There's no way out after this one."
+			return talk)
 	else:
 		go(func(): return TalkScreen.new(self, boss, after, "Take what's yours", reward))
+
+
+func up_the_stairs() -> void:
+	if not Story.whole_night():
+		ending(true)
+		return
+	Run.floor_i = 8      # one more table, on the same floor
+	doors([{"boss": "you", "layout": "classic", "mod": "none", "reward": "charm"}])
+
+
+func stay(then: Callable) -> void:
+	Run.endless = true
+	Save.s.best_endless = maxi(Save.s.best_endless, Run.floor_i + 1)
+	Save.write()
+	then.call()
 
 
 func after_reward() -> void:

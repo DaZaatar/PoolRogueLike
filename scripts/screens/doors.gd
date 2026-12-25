@@ -20,10 +20,10 @@ func _ready() -> void:
 	if ds[0].boss != "":
 		_boss()
 		return
-	var h := Ui.script("The %s Circle" % NTH[Run.floor_i], 92)
+	var h := Ui.script(("The %s Circle" % NTH[Run.floor_i]) if Run.floor_i < 9 else "Circle %d" % (Run.floor_i + 1), 92)
 	add_child(h)
 	h.position = Vector2(60, 104)
-	var n := Ui.poster(Data.CIRCLES[Run.floor_i], 92, Data.INK, HORIZONTAL_ALIGNMENT_RIGHT)
+	var n := Ui.poster(Run.circle_name(), 92, Data.INK, HORIZONTAL_ALIGNMENT_RIGHT)
 	add_child(n)
 	n.position = Vector2(1060, 118)
 	n.size = Vector2(800, 0)
@@ -67,7 +67,7 @@ class Track extends Control:
 				for s: float in [-1.0, 1.0]:
 					draw_colored_polygon(PackedVector2Array([c + Vector2(s * 6, -18), c + Vector2(s * 22, -10), c + Vector2(s * 25, -36)]), Data.INK)
 			draw_circle(c, r + 5, Data.INK, true, -1, true)
-			draw_circle(c, r, Data.RED if i == Run.floor_i else (Data.INK if i < Run.floor_i else Data.CARD), true, -1, true)
+			draw_circle(c, r, Data.RED if i == Run.floor_i % 9 else (Data.INK if i < Run.floor_i % 9 else Data.CARD), true, -1, true)
 
 
 func _boss() -> void:
@@ -76,7 +76,7 @@ func _boss() -> void:
 	add_child(f)
 	f.position = Vector2(80, 120)
 	Ui.block(self, Rect2(700, 260, 1160, 7), Data.INK)
-	var top := Ui.poster("Circle %d: %s" % [Run.floor_i + 1, Data.CIRCLES[Run.floor_i]], 74)
+	var top := Ui.poster(Run.circle_title() if ds[0].boss != "you" else "At the foot of the stairs", 74)
 	add_child(top)
 	top.position = Vector2(700, 150)
 	var v := Ui.vbox(10)
@@ -92,7 +92,7 @@ func _boss() -> void:
 		v.add_child(Ui.label(tally, 34, Data.GREEN, "barlow700"))
 	v.add_child(Ui.wrap(b.rule, 42, 1100))
 	v.add_child(Ui.poster("Debt %s" % TableScreen._n(Run.door_debt(ds[0])), 170, Data.RED))
-	v.add_child(Ui.wrap("Pays [b]$%d[/b] and a choice of better charms." % Run.door_cash(ds[0]), 34, 1100))
+	v.add_child(Ui.wrap("Pays [b]$%d[/b] and a choice of better charms." % Run.door_cash(ds[0]) if ds[0].boss != "you" else "Pays nothing. You know what this one is for.", 34, 1100))
 	var go := Ui.button("Sit down", main.play_table.bind(ds[0]), 64, true)
 	go.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	v.add_child(go)

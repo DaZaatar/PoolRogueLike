@@ -34,27 +34,33 @@ func _ready() -> void:
 	var back := Ui.button("Back", main.title, 40)
 	add_child(back)
 	back.position = Vector2(60, 966)
-	var st := Ui.button("", Callable(), 40)
-	var say := func(): st.text = "STRICT RULES: " + ("ON" if Save.s.strict else "OFF")
-	say.call()
-	st.pressed.connect(func():
-		Save.s.strict = not Save.s.strict
-		Save.write()
-		Sfx.play("card", -4)
-		say.call())
-	add_child(st)
-	st.position = Vector2(196, 966)
-	var why := Ui.wrap("After a scratch, the cue ball goes behind the white line.\nTo sink the 8, call the pocket first.", 24, 600)
-	add_child(why)
-	why.position = Vector2(540, 966)
+	var x := 190
+	for o: Array in [["strict", "Strict", "After a scratch, shoot from behind the line. Call the 8's pocket."],
+			["endless", "Endless", "The circles go on past nine, until your souls run out."]]:
+		var st := Ui.button("", Callable(), 36)
+		var say := func(): st.text = "%s: %s" % [o[1].to_upper(), "ON" if Save.s[o[0]] else "OFF"]
+		say.call()
+		st.custom_minimum_size.x = 220
+		st.pressed.connect(func():
+			Save.s[o[0]] = not Save.s[o[0]]
+			Save.write()
+			Sfx.play("card", -4)
+			say.call())
+		add_child(st)
+		st.position = Vector2(x, 966)
+		var why := Ui.wrap(o[2], 24, 300)
+		why.add_theme_constant_override("line_separation", -4)
+		add_child(why)
+		why.position = Vector2(x + 234, 958)
+		x += 556
 	if Save.s.stake > 0:
 		stake = Save.s.stake
 		var sr := Ui.hbox(18)
 		add_child(sr)
-		sr.position = Vector2(1180, 966)
+		sr.position = Vector2(1312, 966)
 		sr.add_child(Ui.button("-", _stake.bind(-1), 40))
-		stake_label = Ui.poster("", 44, Data.RED, HORIZONTAL_ALIGNMENT_CENTER)
-		stake_label.custom_minimum_size.x = 500
+		stake_label = Ui.poster("", 40, Data.RED, HORIZONTAL_ALIGNMENT_CENTER)
+		stake_label.custom_minimum_size.x = 384
 		sr.add_child(stake_label)
 		sr.add_child(Ui.button("+", _stake.bind(1), 40))
 		_stake(0)

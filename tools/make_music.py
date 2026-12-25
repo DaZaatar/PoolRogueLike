@@ -313,7 +313,101 @@ def out():          # the way out: the tune, plain, in the major, whistled by so
     t.play("cello", 8, [(0, 9, 3), (3, 7, 1), (4, 5, 2), (6, 7, 2), (8, 4, 3), (11, 2, 1), (12, 4, 4), (16, 5, 3), (19, 4, 1), (20, 2, 4), (24, 4, 2), (26, 2, 2), (28, 2, 4)], 48, 80)
     w = [(b, 84 + m, d) for b, m, d in tune(MAJOR)]; s = whistle(w, t.spb); x = np.zeros(t.n + SR * 2); i = t.n * 16 // 24; x[:len(s)] += s; x[i:i + len(s)] += s[:len(x) - i]; t.extra.append((x, -25, .1, .55, False))
     n = t.n; r = np.random.default_rng(2).standard_normal((n + SR, 2)); r = filt(r, 700, 7000); f = np.linspace(0, 1, SR)[:, None]; r[:SR] = r[:SR] * np.sqrt(f) + r[n:] * np.sqrt(1 - f); t.extra.append((r[:n], -41, 0, 0, False)); return t, dict(size=2.4, loud=-21)
-TRACKS = dict(bar=bar, table0=table0, table1=table1, table2=table2, shark=shark, widow=widow, drunk=drunk, banker=banker, butcher=butcher, scratch=scratch, out=out)
+def low(r, q): b = 36 + r - (12 if r > 7 else 0); return b, b + (6 if q[1] == 6 else 7)
+def undertaker():   # Ezra: the slow half of a New Orleans funeral. When the 8 wakes, they start walking home
+    t = Track(84, 24, swing=.62, seed=37); p = prog("|".join([A_MIN, A_MIN, A_MIN])); R = range
+    t.part("tuba", 58, -22, -.1, .2); t.part("kit", 48, -28, .1, .35, drums=True); t.part("cnt", 56, -22, .1, .4, lead=True); t.part("bone", 57, -24, -.3, .4, lead=True); t.part("clar", 71, -24.5, .35, .4, lead=True); t.part("reed", 20, -28, 0, .4)
+    t.part("kit2", 32, -25, 0, .25, True, True); t.part("bjo", 105, -25, .4, .25, True); t.part("tnr", 66, -23.5, -.2, .3, True, lead=True)
+    for i in R(24):
+        r, q, _ = t.chord_at(p, i, 0); r2, q2, _ = t.chord_at(p, i, 2); a, f = low(r, q); c = low(r2, q2)[0]; t.n_("tuba", i, 0, a, 1.5, 98); t.n_("tuba", i, 2, f if r == r2 else c, 1.5, 90)
+    t.drum("kit", R(24), {35: [(0, 100), (2, 80)], 38: [(1, 54), (1.5, 40), (2, 50), (3, 58), (3.25, 40), (3.5, 48), (3.75, 44)]}); t.comp("reed", p, R(24), [[(0, 3.9)]], 60, 54, 0, 1., True)
+    t.play("cnt", 0, tune(), 60, 90, orn=.2, late=.03); t.play("bone", 8, tune(), 48, 90); t.solo("clar", p, R(8, 16), 70, 88, 76, .8); t.play("cnt", 16, tune(), 72, 88, orn=.5); t.solo("bone", p, R(17, 24), 46, 62, 74, .6)
+    t.comp("bjo", p, R(24), [[(0, .4), (1, .4), (2, .4), (3, .4)], [(0, .4), (1, .4), (1.5, .3), (2, .4), (3, .4), (3.5, .3)]], 62, 88, .012); t.drum("kit2", R(24), {38: [(0, 60), (.5, 78), (1, 60), (1.5, 88), (2.5, 80), (3, 94), (3.5, 70)], 36: [(0, 90), (1.5, 70), (3, 86)], 54: [(1, 60), (3, 64)]}); t.solo("tnr", p, R(24), 58, 78, 88, .85, BLUE + [2]); return t, dict(size=2.2)
+def tailor():       # Ansel: a sewing machine, a clarinet, and pins held in the teeth
+    t = Track(112, 32, seed=41); p = prog("|".join([A_MIN, B_MIN, A_MIN, A_MIN])); R = range
+    t.part("pizz", 45, -23, -.2, .3); t.part("bass", 32, -25, 0, .08); t.part("sew", 0, -30, .3, .2, drums=True); t.part("clar", 71, -22, .1, .35, lead=True); t.part("harp", 46, -26, -.35, .4); t.part("celli", 42, -26, .3, .35, lead=True)
+    t.part("str", 48, -24, 0, .4, True); t.part("snare", 40, -27, 0, .3, True, True); t.part("vln", 40, -23, .2, .4, True, lead=True)
+    for i in R(32):
+        for h in (0, 2):
+            r, q, _ = t.chord_at(p, i, h); a, f = low(r, q); t.n_("bass", i, h, a if h == 0 else f, .7, 86); x = sorted((r + o) % 12 + 60 for o in q)
+            for k in range(4): t.n_("pizz", i, h + k / 2, x[[0, 2, 1, 3][k]] + (12 if k == 3 else 0), .3, 84 - 6 * (k % 2))
+            if i % 2: [t.n_("harp", i, h + k / 4, x[k % 4] + 12, .6, 62 + 3 * k) for k in range(4)]
+    t.drum("sew", R(32), {42: [(b / 4, 66 if b % 4 == 0 else 44) for b in range(14)], 37: [(3.5, 70)], 75: [(0, 50, .5), (2, 46, .5)]})
+    t.play("clar", 0, tune(), 72, 84, orn=.5); t.solo("clar", p, R(8, 16), 70, 90, 80, 1.); t.play("celli", 16, tune(), 48, 90); t.solo("clar", p, R(18, 24), 74, 91, 72, .6); t.play("clar", 24, tune(), 60, 88, orn=.3)
+    t.comp("str", p, R(32), [[(0, .3), (1, .3), (1.5, .3), (2.5, .3), (3, .3)], [(0, 1.8), (2, .4), (3, .4)]], 67, 86, 0); t.drum("snare", R(32), {38: [(b / 2, 74 if b % 2 else 48) for b in range(8)], 36: [(0, 80), (2, 74)]}); t.solo("vln", p, R(0, 16), 70, 91, 86, .8); t.play("vln", 16, tune(), 84, 88, orn=.4); t.solo("vln", p, R(24, 32), 74, 91, 86, .8); return t, dict(size=1.5)
+def auctioneer():   # Gideon: banjo and fiddle, too fast to think, which is the idea
+    t = Track(152, 32, seed=43); p = prog("|".join(["C:m|C:m|F:m|C:m|C:m|Ab:M|G:d7|C:m", A_MIN, "C:m|C:m|F:m|C:m|C:m|Ab:M|G:d7|C:m", A_MIN])); R = range
+    t.part("bjo", 105, -22.5, -.25, .2); t.part("bass", 32, -23.5, 0, .06); t.part("fid", 110, -22, .2, .3, lead=True); t.part("chop", 25, -26, .35, .2); t.part("spoon", 0, -30, -.4, .2, drums=True)
+    t.part("mando", 24, -25, .3, .25, True); t.part("kit", 25, -27, 0, .2, True, True); t.part("harm", 22, -24, -.2, .3, True, lead=True)
+    for i in R(32):
+        for h in (0, 2):
+            r, q, _ = t.chord_at(p, i, h); a, f = low(r, q); t.n_("bass", i, h, a if h == 0 else f, .8, 96); x = sorted((r + o) % 12 + 60 for o in q)
+            for k in range(4): t.n_("bjo", i, h + k / 2, ([x[0], x[2], x[1], x[-1] + (0 if x[-1] > 70 else 12)] if (i + h) % 4 else [x[1], x[-1], x[2], x[0] + 12])[k], .4, 92 - 10 * (k % 2))
+    t.comp("chop", p, R(32), [[(1, .2), (3, .2)]], 60, 86, .01); t.drum("spoon", R(32), {75: [(.5, 60), (1, 80), (1.5, 56), (2.5, 60), (3, 84), (3.5, 60), (3.75, 50, .5)]})
+    t.play("fid", 0, tune(), 72, 94, orn=.6); t.solo("fid", p, R(8, 16), 67, 88, 90, 1.); t.play("bjo", 16, tune(), 72, 104); t.solo("fid", p, R(17, 24), 67, 84, 70, .6); t.play("fid", 24, tune(), 84, 88, orn=.6)
+    t.comp("mando", p, R(32), [[(b / 2, .2) for b in range(8)]], 74, 74, 0); t.drum("kit", R(32), {38: [(.5, 70), (1, 88), (1.5, 60), (2.5, 72), (3, 92), (3.5, 74)], 36: [(0, 96), (2, 92)]}); t.solo("harm", p, R(32), 63, 82, 86, .85, BLUE); return t, dict(size=1.1)
+def twins():        # Dot and Dash: one piano, four hands, and an argument about who starts
+    t = Track(126, 32, swing=.58, seed=47); p = prog("|".join([A_MIN, A_MIN, B_MIN, A_MIN])); R = range
+    t.part("dot", 3, -23, -.45, .2); t.part("dash", 0, -23, .45, .2); t.part("left", 3, -24, 0, .2); t.part("block", 0, -31, 0, .3, drums=True)
+    t.part("kit", 0, -27, 0, .2, True, True); t.part("tub", 58, -23, 0, .2, True); t.part("pic", 72, -26, -.3, .3, True); t.part("xyl", 13, -26, .3, .3, True)
+    for i in R(32):
+        for h in (0, 2):
+            r, q, _ = t.chord_at(p, i, h); a, f = low(r, q); b = a if h == 0 else f; t.n_("left", i, h, b, .5, 94); t.n_("left", i, h, b + 12, .5, 80); t.n_("tub", i, h, b, .7, 96)
+            for o in q[:3]: t.n_("left", i, h + 1, 48 + (r + o) % 12 + (12 if (r + o) % 12 < 5 else 0), .3, 74)
+    for i, (b, m, d) in enumerate(tune()): t.n_("dot" if i % 2 == 0 else "dash", int(b // 4), b % 4, 72 + m, d * .9, 96)         # a note each
+    t.play("dot", 8, tune(), 72, 94); t.play("dash", 8, [(b + 1, m, d) for b, m, d in tune()[:-1]], 84, 74); t.solo("dash", p, R(16, 24), 72, 91, 90, 1., BLUE + [2]); t.solo("dot", p, R(17, 24), 60, 76, 84, .8, BLUE + [2]); t.play("dash", 24, tune(), 72, 94); t.play("dot", 24, [(b + 1, m, d) for b, m, d in tune()[:-1]], 60, 78)
+    t.drum("block", R(32), {76: [(0, 60), (1.5, 50), (2, 60)], 77: [(1, 56), (3, 60)]}); t.drum("kit", R(32), {38: [(1, 80), (3, 84), (3.5, 60)], 36: [(0, 92), (2, 84)], 42: [(b / 2, 56) for b in range(8)], 56: [(1.5, 60, .4)]}); t.solo("pic", p, R(0, 32), 79, 96, 80, .7); t.solo("xyl", p, R(1, 32), 72, 91, 84, .7); return t, dict(size=1.2)
+def hustler():      # Ruby: walking bass, a mute in the trumpet, and all night
+    t = Track(132, 32, swing=.67, seed=53); p = prog("|".join(["C:m7|F:s7|C:m7|C:m7|F:s7|F:s7|D:h7|G:d7", A_MIN, B_MIN, A_MIN])); R = range
+    t.part("bass", 32, -21.5, 0, .06); t.part("snap", 0, -29, .35, .4, drums=True); t.part("tpt", 59, -21.5, .1, .4, lead=True); t.part("gtr", 26, -25, -.35, .25); t.part("kit", 40, -29, .1, .2, drums=True)
+    t.part("saxes", 65, -24, -.2, .3, True); t.part("bones", 57, -25, .3, .3, True); t.part("kit2", 32, -26, 0, .2, True, True); t.part("alto", 65, -22.5, 0, .3, True, lead=True)
+    t.walk("bass", p, R(32), 94); t.drum("snap", R(32), {39: [(1, 78), (3, 82)]}); t.comp("gtr", p, R(8, 32), STAB, 60, 60); t.drum("kit", R(8, 32), BRUSH)
+    t.solo("tpt", p, R(0, 8), 62, 80, 84, .8, BLUE); t.play("tpt", 8, tune(), 72, 88, orn=.5, late=.05); t.solo("gtr", p, R(16, 24), 60, 81, 82, 1., BLUE + [2]); t.play("tpt", 24, tune(), 60, 90, orn=.4, late=.05)
+    t.comp("saxes", p, R(32), [[(0, .3), (1.5, .4)], [(1.5, .3), (2, .3), (3.5, .4)], [(.5, .3), (3, .9)]], 65, 94, 0); t.comp("bones", p, R(32), [[(1.5, .4)], [(2.5, .3), (3.5, .4)]], 55, 92, 0); t.drum("kit2", R(32), SWING, SFILL); t.solo("alto", p, R(32), 62, 84, 92, .9, BLUE); return t, dict(size=1.4)
+def clockmaker():   # Adelaide: two ticks to the second, a music box, and less time than there was
+    t = Track(120, 32, seed=59); p = prog("|".join([A_MIN, A_MIN, B_MIN, A_MIN])); R = range
+    t.part("tick", 0, -27, .2, .3, drums=True); t.part("box", 10, -22, -.15, .45); t.part("cel", 8, -25, .3, .45); t.part("cb", 43, -24, 0, .25); t.part("bell", 14, -29, -.3, .6); t.part("vla", 41, -26, .3, .4, lead=True)
+    t.part("str", 48, -23, 0, .4, True); t.part("timp", 47, -24, .1, .4, True); t.part("tick2", 0, -27, -.3, .3, True, True); t.part("glk", 9, -26, .2, .4, True)
+    for i in R(32):
+        for h in (0, 2):
+            r, q, _ = t.chord_at(p, i, h); a, f = low(r, q); t.n_("cb", i, h, a + 12 if a < 32 else a, 1.2, 86); x = sorted((r + o) % 12 + 72 for o in q); t.n_("timp", i, h, a if a > 35 else a + 12, .5, 90 if h == 0 else 66); t.n_("timp", i, h + 1.5, a if a > 35 else a + 12, .3, 60)
+            for k in range(4): t.n_("cel", i, h + k / 2, x[[0, 1, 2, 3][k] if h == 0 else [3, 2, 1, 0][k]], .5, 66); t.n_("str", i, h + k / 2, x[k] - 12, .3, 92 if k == 0 else 76); t.n_("str", i, h + k / 2 + .25, x[0] - 12, .2, 64)
+        if i % 4 == 0: t.n_("bell", i, 0, 60 if t.chord_at(p, i, 0)[0] != 1 else 61, 3, 74)
+    t.drum("tick", R(32), {76: [(0, 88), (2, 84)], 77: [(1, 76), (3, 74)]}); t.drum("tick2", R(32), {76: [(b + .5, 70) for b in range(4)], 77: [(b / 2 + .25, 50) for b in range(8)], 37: [(b / 4, 44) for b in range(16)]})
+    t.play("box", 0, tune(), 72, 90); t.play("vla", 8, tune(), 60, 84); t.play("box", 16, tune(k=.5), 84, 84); t.play("box", 20, tune(k=.5), 84, 84); t.play("box", 24, tune(), 72, 92); t.solo("vla", p, R(17, 24), 58, 76, 78, .8); t.play("glk", 0, tune(), 84, 74); t.solo("glk", p, R(8, 32), 79, 94, 76, .8); return t, dict(size=2.3)
+def lamplighter():  # Cornelius: the lights are off, and something in the room is humming your tune
+    t = Track(88, 24, seed=61); p = prog("|".join(["C:m6|Db:M7|C:m6|Ab:M7|F:m6|D:h7|G:d7|C:m6", A_MIN, A_MIN])); R = range
+    t.part("bass", 32, -24, 0, .2); t.part("hum", 79, -22, .1, .6, lead=True, bend=10); t.part("vib", 11, -25, -.35, .6); t.part("pad", 52, -29, 0, .6); t.part("drip", 0, -32, .45, .7, drums=True); t.part("harp", 46, -27, .35, .5)
+    t.part("trem", 44, -24, 0, .5, True); t.part("cel", 42, -23, -.2, .5, True, lead=True); t.part("tom", 48, -25, 0, .5, True, True); t.part("pno", 0, -26, .2, .5, True)
+    for i in R(24):
+        r, q, _ = t.chord_at(p, i, 0); a, f = low(r, q); t.n_("bass", i, 0, a, 2.6, 82); t.n_("bass", i, 3, f, .8, 66); x = sorted((r + o) % 12 + 60 for o in q)
+        for k in range(4): t.n_("vib", i, 1 + k * .5, x[k] + 12 * (i % 2), 2, 54 + 5 * k)
+        if i % 2: [t.n_("harp", i, 2 + k / 4, x[k % 4] + 12 + 12 * (k // 4), 1.5, 50 + 3 * k) for k in range(7)]
+        for k in range(8): t.n_("pno", i, k / 2, a + 12 + (0 if k % 2 == 0 else 12), .35, 86 if k % 4 == 0 else 66)
+    t.comp("pad", p, R(24), [[(0, 3.95)]], 62, 60, 0, 1., True); t.drum("drip", R(24), {76: [(1.75, 50, .5), (3.25, 60, .4)], 81: [(0, 44, .25)]})
+    t.play("hum", 0, tune(), 72, 80, late=.05); t.solo("hum", p, R(9, 16), 67, 84, 74, .7); t.play("hum", 16, tune(), 72, 86, orn=.3, late=.05)
+    t.comp("trem", p, R(24), [[(0, 3.95)]], 66, 88, 0, 1., True); t.play("cel", 0, tune(), 48, 94); t.solo("cel", p, R(8, 16), 48, 67, 92, .9); t.play("cel", 16, tune(), 60, 96); t.drum("tom", R(24), {41: [(0, 92), (1.5, 66), (2, 84), (3.5, 70)], 45: [(3, 70)], 38: [(2, 54)]}); return t, dict(size=3.)
+def pickpocket():   # Nimble Jack: on tiptoe, all the way behind you
+    t = Track(116, 32, swing=.6, seed=67); p = prog("|".join(["C:m6|C:m6|G:d7|C:m6|F:m6|C:m6|G:d7|C:m6", A_MIN, B_MIN, A_MIN])); R = range
+    t.part("pizz", 45, -21.5, -.2, .3); t.part("bsn", 70, -22, .2, .3, lead=True); t.part("brush", 40, -31, 0, .2, drums=True); t.part("vib", 12, -25, .35, .35); t.part("bcl", 71, -24, -.35, .3, lead=True)
+    t.part("xyl", 13, -24, .25, .25, True); t.part("hrn", 56, -25, -.1, .3, True); t.part("kit", 32, -26, 0, .2, True, True); t.part("gtr", 26, -25, .4, .2, True)
+    for i in R(32):
+        r, q, _ = t.chord_at(p, i, 0); a, f = low(r, q); r2, q2, _ = t.chord_at(p, i, 2); c, g = low(r2, q2)
+        for b, m, v in ((0, a + 12, 96), (.5, f + 12, 66), (1.5, a + 24, 78), (2, c + 12, 90), (3, g + 12, 76), (3.5, g + 13, 64)): t.n_("pizz", i, b, m, .25, v)
+    t.drum("brush", R(32), {40: [(0, 40)], 38: [(1, 44), (3, 48), (3.5, 30, .4)], 37: [(2.5, 50, .4)]}); t.comp("vib", p, R(8, 32), [[(1, .2), (3, .2)], [(1.5, .2)]], 70, 68, 0)
+    t.solo("bsn", p, R(0, 8), 43, 60, 90, 1.); t.play("bsn", 8, tune(), 48, 92, leg=.6, orn=.3); t.play("bcl", 8, [(b + 2, m, d) for b, m, d in tune()[:-1]], 60, 70, leg=.5); t.solo("bcl", p, R(16, 24), 58, 77, 84, 1.); t.play("bsn", 24, tune(), 60, 92, leg=.6)
+    t.play("xyl", 0, tune(), 84, 92, leg=.5); t.solo("xyl", p, R(8, 32), 74, 94, 88, .9); t.comp("hrn", p, R(32), [[(1.5, .2), (3.5, .3)], [(0, .2), (3, .2), (3.5, .2)]], 65, 90, 0); t.drum("kit", R(32), {**SWING, 38: [(1, 74), (3, 80), (3.5, 50)]}, SFILL); t.comp("gtr", p, R(32), [[(1, .2), (3, .2)]], 60, 76); return t, dict(size=1.2)
+def you():          # you: a piano, and the same piano a moment later
+    t = Track(76, 24, seed=71); p = prog("|".join([A_MIN, D_MIN, A_MIN])); R = range; late = lambda n: [(b + 1, m, d) for b, m, d in n if b < 30]
+    t.part("pno", 0, -21, -.3, .5); t.part("ghost", 0, -28, .55, .9, hi=1800); t.part("low", 42, -27, 0, .5); t.part("air", 91, -32, 0, .6)
+    t.part("str", 49, -23, 0, .5, True); t.part("cel", 42, -23, -.25, .5, True, lead=True); t.part("timp", 47, -28, 0, .5, True); t.part("hrn", 60, -25, .3, .5, True, lead=True)
+    for i in R(24):
+        for h in (0, 2):
+            r, q, _ = t.chord_at(p, i, h); a, f = low(r, q); t.n_("pno", i, h, a + 12, 1.8, 64); t.n_("low", i, h, a + 12 if a < 36 else a, 1.9, 70); x = sorted((r + o) % 12 + 60 - (12 if (r + o) % 12 > 7 else 0) for o in q); t.n_("timp", i, h, a if a > 35 else a + 12, 1, 60)
+            for k, b in enumerate((.5, 1, 1.5)): t.n_("pno", i, h + b, x[[1, 2, 3][k]], 1., 44); t.n_("ghost", i, h + b, x[[2, 1, 0][k]] + 12, 1., 40)
+    for bar, n, o in ((0, tune(), 72), (8, tune(DEVIL), 72), (16, tune(), 72)): t.play("pno", bar, n, o, 84, leg=1.); t.play("ghost", bar, late(n), o, 78, leg=1.); t.play("cel", bar, n, o - 24, 92, leg=1.)
+    t.comp("air", p, R(24), [[(0, 3.95)]], 66, 60, 0, 1., True); t.comp("str", p, R(24), [[(0, 1.95), (2, 1.95)]], 66, 84, 0, 1., True); t.play("hrn", 16, tune(), 60, 88, leg=1.); return t, dict(size=3.2)
+TRACKS = dict(bar=bar, table0=table0, table1=table1, table2=table2, shark=shark, widow=widow, drunk=drunk, banker=banker, butcher=butcher, scratch=scratch, out=out, undertaker=undertaker, tailor=tailor, auctioneer=auctioneer, twins=twins, hustler=hustler, clockmaker=clockmaker, lamplighter=lamplighter, pickpocket=pickpocket, you=you)
 
 # ---- played sounds ---------------------------------------------------------------------------
 def mixdown(parts, dur):
@@ -339,12 +433,17 @@ def played():
     save("lose", wet(I(57, w, 3.6, .8, lead=True) + .6 * I(58, [(0, 36, .5, 90), (4 * s, 37, .5, 90), (5 * s, 36, 1.2, 92)], 3.6) + .4 * I(0, n([51, 55, 57, 62], 5 * s, 1.4, 70), 3.6) + .3 * I(40, [(5 * s, 40, 1, 80)], 3.6, drums=True), 1.8, .35), .7)
     save("unlock", wet(I(8, n([72, 76, 79, 83, 86, 91], 0, 1.2, 96, .075), 2.6) + .5 * I(46, n([48, 55, 60, 64], 0, 1.6, 84, .03), 2.6) + .4 * I(49, n([60, 64, 67, 71], .3, 1.3, 70), 2.6), 1.8, .4), .7)
     w = [(b, 84 + m, d) for b, m, d in tune()]; x = whistle(w, 60 / 104); save("whistle", wet(np.stack([x, x], 1), 2.2, .4), .6)
-    # everybody talks on their own instrument
-    for k, (prg, m, lead) in dict(shark=(67, 43, 0), widow=(45, 67, 0), drunk=(58, 38, 0), banker=(6, 60, 0), butcher=(70, 43, 0), scratch=(43, 36, 0)).items():
-        x = I(prg, n([m], 0, .10, 104), .5); save("voice_" + k, wet(x, .5, .12), .6)
+    voices()
+def voices():       # everybody talks on their own instrument
+    n = lambda m, d: [(0., m, d, 104)]
+    for k, (prg, m) in dict(shark=(67, 43), widow=(45, 67), drunk=(58, 38), banker=(6, 60), butcher=(70, 43), scratch=(43, 36), undertaker=(57, 38), tailor=(71, 67), auctioneer=(105, 60),
+            twins=(3, 72), hustler=(59, 60), clockmaker=(10, 72), lamplighter=(79, 67), pickpocket=(12, 60), you=(0, 60)).items():
+        save("voice_" + k, wet(I(prg, n(m, .10), .5), .5, .12), .6)
+    x = I(115, [(0, 76, .1, 110)], .4); save("tock", wet(x, .5, .15), .5)       # the last seconds on the Clockmaker's clock
 
 def job(n):
     if n == "played": return played()
+    if n == "voices": return voices()
     t, o = TRACKS[n](); render(n, t, **o)
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True); names = sys.argv[1:] or [*TRACKS, "played"]

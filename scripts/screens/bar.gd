@@ -109,11 +109,11 @@ func _refresh() -> void:
 		else:
 			var p := Run.price(s.price)
 			c.price_label.text = "$%d" % p
-			c.price_label.add_theme_color_override("font_color", Data.INK if Run.cash >= p else Data.RED)
+			c.price_label.add_theme_color_override("font_color", Data.INK if Run.can_pay(p) else Data.RED)
 	reroll_btn.text = "NEW STOCK  $%d" % (Run.price(2) + rerolls)
-	reroll_btn.disabled = Run.cash < Run.price(2) + rerolls
+	reroll_btn.disabled = not Run.can_pay(Run.price(2) + rerolls)
 	soul_btn.text = "BUY BACK A SOUL  $%d" % Run.price(12) if not soul_sold else "ONE SOUL PER VISIT"
-	soul_btn.disabled = soul_sold or Run.cash < Run.price(12) or Run.souls >= Run.MAX_SOULS
+	soul_btn.disabled = soul_sold or not Run.can_pay(Run.price(12)) or Run.souls >= Run.MAX_SOULS
 
 
 func _reroll() -> void:
@@ -136,8 +136,8 @@ func _buy(i: int) -> void:
 	if s.sold:
 		return
 	var p := Run.price(s.price)
-	if Run.cash < p:
-		Toast.show_on(self, "You're short by $%d." % (p - Run.cash))
+	if not Run.can_pay(p):
+		Toast.show_on(self, "You're short by $%d." % (p - Run.cash - Run.TAB * Run.count("tab")))
 		return
 	match s.type:
 		"charm":

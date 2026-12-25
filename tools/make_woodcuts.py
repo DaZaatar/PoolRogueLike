@@ -1,8 +1,10 @@
-"""Carves the seven characters (three expressions each) and the five endings as SVG "linocuts" and prints them to PNG with Chromium.
-   python3 tools/make_woodcuts.py [out_dir]     (needs node + playwright)
+"""Carves the characters (three expressions each) and the six endings as SVG "linocuts" and prints them to PNG with Chromium.
+   python3 tools/make_woodcuts.py [out_dir [name ...]]     (needs node + playwright)
 Everything is drawn by hand in code: black shapes, paper-coloured gouge marks, one red, one green."""
 import math, os, random, subprocess, sys, tempfile
+import regulars
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..', 'assets', 'figures')
+ONLY = sys.argv[2:]
 P, K, R, G = '#ead9b8', '#1c1916', '#c4341f', '#2e6b52'
 W, H = 600, 1000
 F = ''            # expression being cut: '' | blink | talk. Only faces may depend on it.
@@ -352,8 +354,30 @@ def end_bone():
     for x, y, a in [(250, 900, -30), (190, 940, -36), (120, 960, -50), (50, 990, -60)]: o += f'<g transform="translate({x},{y}) rotate({a})">' + path('M-4 -20C-20 -16 -22 10 -14 18L-3 12Z M4 -20C20 -16 22 10 14 18L3 12Z', P) + '</g>'
     return o
 
+def end_you():
+    """Straight in. Two of you on the stairs, and only one of you at the top."""
+    o = f'<rect width="660" height="1020" fill="{K}"/>'
+    for i in range(18): o += poly([(330, 150), (330 + 900 * math.cos(math.radians(i * 20 - 4)), 150 + 900 * math.sin(math.radians(i * 20 - 4))), (330 + 900 * math.cos(math.radians(i * 20 + 4)), 150 + 900 * math.sin(math.radians(i * 20 + 4)))], G)
+    # stairs, wider towards you, and the lit door at the top of them
+    n = 11
+    for i in range(n):
+        t, u = i / n, (i + 1) / n; y0, y1 = 236 + 480 * t ** 1.35, 236 + 480 * u ** 1.35; w0, w1 = 92 + 190 * t, 92 + 190 * u
+        o += poly([(330 - w0, y0), (330 + w0, y0), (330 + w1, y1), (330 - w1, y1)], P if i % 2 == 0 else R, f'stroke="{K}" stroke-width="5"')
+    o += f'<rect x="246" y="40" width="168" height="200" fill="{K}" stroke="{P}" stroke-width="7"/><rect x="262" y="56" width="136" height="184" fill="{P}"/>' + path('M330 120C304 92 270 118 284 152C294 176 318 188 330 206C342 188 366 176 376 152C390 118 356 92 330 120Z', R)
+    # the same back twice, one in ink and one in paper
+    def back(x, y, c, d): return f'<g transform="translate({x},{y})">' + path('M-40 210L-46 60C-46 14 -30 -4 -12 -10C-34 -26 -32 -72 0 -72C32 -72 34 -26 12 -10C30 -4 46 14 46 60L40 210L36 330H8L0 220L-8 330H-36Z', c, f'stroke="{d}" stroke-width="6"') + line('M-16 -4L-22 200M16 -4L22 200', R, 7) + path('M-30 -34C-36 -76 -14 -84 0 -84C14 -84 36 -76 30 -34C18 -22 -18 -22 -30 -34Z', d if c == P else c, f'stroke="{d}" stroke-width="4"') + '</g>'
+    o += back(272, 372, K, P) + back(384, 372, P, K)
+    # the table you both left: one corner, and the 8 going down
+    o += poly([(0, 770), (660, 706), (660, 1020), (0, 1020)], R, f'stroke="{P}" stroke-width="8"') + poly([(0, 838), (660, 774), (660, 1020), (0, 1020)], G, f'stroke="{K}" stroke-width="9"')
+    o += f'<ellipse cx="500" cy="828" rx="136" ry="66" fill="{K}" stroke="{P}" stroke-width="7"/>' + circ(478, 822, 62, P) + circ(478, 822, 56, K) + circ(470, 806, 27, P) + f'<text x="470" y="824" font-size="50" text-anchor="middle" font-family="Goth" fill="{K}">8</text>'
+    o += path('M372 850C400 902 470 912 536 900C600 890 640 860 640 822L660 822V1020H300Z', G) + line('M364 832C392 902 470 912 536 900C600 890 636 860 636 822', P, 7)
+    o += line('M60 990L392 868', P, 7, 'stroke-dasharray="26 16"') + circ(96, 962, 44, K) + circ(96, 962, 39, P) + circ(88, 950, 8, R)
+    return o
+
 FIGS = dict(scratch=scratch, widow=widow, shark=shark, drunk=drunk, banker=banker, butcher=butcher, barkeep=barkeep)
-ENDS = dict(house=end_house, long=end_long, viper=end_viper, sledge=end_sledge, bone=end_bone)
+NEW = ('undertaker', 'tailor', 'auctioneer', 'twins', 'hustler', 'clockmaker', 'lamplighter', 'pickpocket', 'you')
+FIGS.update({n: (lambda n=n: regulars.cut(n, F)) for n in NEW})
+ENDS = dict(house=end_house, long=end_long, viper=end_viper, sledge=end_sledge, bone=end_bone, you=end_you)
 FILT = '<filter id="r" x="-3%" y="-3%" width="106%" height="106%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="3" seed="3"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>'
 JS = """const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:%d,height:%d},deviceScaleFactor:%s});
 for(const [i,o] of %s){await p.goto('file://'+i);await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:o,omitBackground:true})}await b.close()})()"""
@@ -365,8 +389,8 @@ def main():
     tmp = tempfile.mkdtemp()
     ends = os.path.join(OUT, '..', 'endings')
     os.makedirs(OUT, exist_ok=True); os.makedirs(ends, exist_ok=True)
-    figs = [(n + (f'_{x}' if x else ''), n, f, x) for n, f in FIGS.items() for x in ('', 'blink', 'talk')]
-    for (w, h), out, items in [((W, H), OUT, figs), ((660, 1020), ends, [(n, n, f, '') for n, f in ENDS.items()])]:
+    figs = [(n + (f'_{x}' if x else ''), n, f, x) for n, f in FIGS.items() if not ONLY or n in ONLY for x in ('', 'blink', 'talk')]
+    for (w, h), out, items in [((W, H), OUT, figs), ((660, 1020), ends, [(n, n, f, '') for n, f in ENDS.items() if not ONLY or n in ONLY])]:
         jobs = []
         for name, seed, f, F in items:
             random.seed(seed)

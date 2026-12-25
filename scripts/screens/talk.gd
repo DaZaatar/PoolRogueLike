@@ -9,6 +9,8 @@ var ask: Dictionary
 var gives := ""
 var done: Callable
 var done_text := ""
+var other := []       # a second way to leave: [label, callable]
+var note := ""
 var i := 0
 var fig: TextureRect
 var frames := {}
@@ -46,6 +48,8 @@ func _ready() -> void:
 	var nm := Ui.script(b.name, 120)
 	add_child(nm)
 	nm.position = Vector2(740, 36)
+	while Ui.font("yellowtail").get_string_size(b.name, 0, -1, nm.get_theme_font_size("font_size")).x > 1120:
+		nm.add_theme_font_size_override("font_size", nm.get_theme_font_size("font_size") - 4)
 	Ui.block(self, Rect2(740, 206, 1120, 7), Data.INK)
 	said = Ui.vbox(24, BoxContainer.ALIGNMENT_END)
 	add_child(said)
@@ -151,7 +155,12 @@ func _end_of_lines() -> void:
 		return
 	if gives != "":
 		_remember()
-	_buttons([[done_text, done, true]])
+	_buttons([[done_text, done, true]] + ([[other[0], other[1], false]] if other else []))
+	if note != "":
+		var n := Ui.label(note, 28, Data.INK, "barlow700")
+		add_child(n)
+		n.position = Vector2(740, 1034)
+		row.position.y = 922
 
 
 func _answer(which: String) -> void:
@@ -175,5 +184,5 @@ func _remember() -> void:
 		said.remove_child(old)
 		old.queue_free()
 	said.add_child(p)
-	Sfx.tune(ceili(Story.remembered() / 3.0))     # the more you remember, the more of the tune comes back
+	Sfx.tune(Story.phrases())     # the more you remember, the more of the tune comes back
 	Ui.pop(p)

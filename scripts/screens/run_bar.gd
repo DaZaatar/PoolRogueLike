@@ -37,7 +37,7 @@ func refresh() -> void:
 			c.queue_free()
 	for i in Run.souls:
 		_mid(TableScreen.Candle.new())
-	_mid(Ui.poster(" $%d  " % Run.cash, 58, Data.RED))
+	_mid(Ui.poster(" %s  " % Run.money(), 58, Data.RED))
 	_mid(charms)
 	charms.refresh()
 	var gap := Control.new()

@@ -55,11 +55,12 @@ func _initialize() -> void:
 				ck(id + " counts one meeting per table", St.rec(id).met == 1)
 			else:
 				var w: Dictionary = St.beat(id)
-				ck("%s gives a memory on win %d" % [id, n], (w.gives != "") == (n <= 2))
+				ck("%s gives a memory on win %d" % [id, n], (w.gives != "") == (n <= b.gives.size()))
 				await play(id, w, pick)
 			if id == "scratch" and n == 1: ck("he asks why", St.WHY.ra in said or St.WHY.rb in said, said[-1].left(60))
 		ck(id + " tally", true, St.score_line(id))
-	ck("all twelve remembered", St.remembered() == 12)
+	ck("all twenty remembered", St.remembered() == 20 and St.whole_night() and St.phrases() == 4)
+	ck("the sixth way out", St.ENDINGS.has("you") and ResourceLoader.exists("res://assets/endings/you.png"))
 	var heard := {}
 	for i in St.BAR.size(): heard[St.bar_line()] = true
 	ck("barkeep says each story line once", heard.size() == St.BAR.size() and not St.bar_line() in St.BAR.map(func(x): return x[2]))

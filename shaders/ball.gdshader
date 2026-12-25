@@ -46,7 +46,9 @@ void fragment() {
 	if (coloured) c = num == 8 ? ink : finish(l, red, a);
 	float s = length(l.xz);
 	if (num == 0) {
-		c = mix(red, paper, edge(s - 0.2, 0.05));
+		if (kind == 13) c = mix(green, paper, edge(abs(s - 0.42) - 0.16, 0.05));        // the Twins' second cue ball: a green ring
+		else if (kind == 14) c = fract((l.x - l.z) * 3.0) < 0.5 ? ink : paper;           // somebody else's cue ball
+		else c = mix(red, paper, edge(s - 0.2, 0.05));
 	} else {
 		float m = 1.0 - edge(s - 0.6, 0.035);
 		vec2 uv = vec2(l.y > 0.0 ? l.x : -l.x, l.z) / 1.12 + 0.5;

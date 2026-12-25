@@ -4,12 +4,14 @@ extends Control
 var main: Node
 var won: bool
 var by := ""
+var way := ""        # which ending
 
 
 func _init(m: Node, w: bool, killer := "") -> void:
 	main = m
 	by = killer
 	won = w
+	way = "you" if killer == "you" else Run.cue
 
 
 func _ready() -> void:
@@ -25,7 +27,7 @@ func _ready() -> void:
 ## How you got out, which depends on the cue you brought.
 func _story() -> void:
 	Ui.sheet(self)
-	var d: Dictionary = Story.ENDINGS[Run.cue]
+	var d: Dictionary = Story.ENDINGS[way]
 	_print()
 	var t := Ui.script(d.name, 128, Data.GREEN)
 	add_child(t)
@@ -55,7 +57,7 @@ func _story() -> void:
 
 func _print() -> void:
 	Ui.block(self, Rect2(40, 34, 674, 1012), Data.INK)
-	var im := Ui.image("res://assets/endings/%s.png" % Run.cue, Vector2(658, 996))
+	var im := Ui.image("res://assets/endings/%s.png" % way, Vector2(658, 996))
 	im.stretch_mode = TextureRect.STRETCH_SCALE
 	add_child(im)
 	im.position = Vector2(48, 42)
@@ -79,7 +81,7 @@ func _tally() -> void:
 	g.add_theme_constant_override("v_separation", -4)
 	v.add_child(g)
 	var st := Run.stats
-	for r: Array in [["Circle reached", "%d, %s" % [mini(9, Run.floor_i + 1), Data.CIRCLES[mini(8, Run.floor_i)]]], ["Balls potted", st.pots], ["Shots taken", st.shots],
+	for r: Array in [["Circle reached", "%d, %s" % ([9, Data.CIRCLES[8]] if won else [Run.floor_i + 1, Run.circle_name()])], ["Balls potted", st.pots], ["Shots taken", st.shots],
 			["Best shot", TableScreen._n(st.best_shot)], ["Scratches", st.scratches], ["Spent at the bar", "$%d" % st.spent]]:
 		var k := Ui.poster(r[0], 44)
 		k.custom_minimum_size.x = 640
@@ -100,6 +102,8 @@ func _tally() -> void:
 		v.add_child(l)
 		Ui.pop(l, 0.9)
 		get_tree().create_timer(0.9).timeout.connect(Sfx.play.bind("unlock"))
+	if Run.endless:
+		v.add_child(Ui.label("Endless. Your deepest is circle %d." % Save.s.best_endless, 30, Data.GREEN, "barlow700"))
 	if won and Save.s.stake > 0:
 		v.add_child(Ui.label("Higher stakes are open: up to %d." % Save.s.stake, 30, Data.INK, "barlow700"))
 	var b := Ui.hbox(18)
