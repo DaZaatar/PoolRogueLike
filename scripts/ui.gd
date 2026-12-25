@@ -297,7 +297,7 @@ static func charm_tip(id: String, entry := {}, footer := "") -> Array:
 			"cat": body += "\nNow: [b]+%d[/b] mult." % entry.n
 			"bones": body += "\nNow: [b]+%d[/b] points." % (int(entry.n) / 4)
 			"tips": body += "\n[b]%d[/b] to go." % (4 - int(entry.n) % 4)
-			"tail": body += "\nNow: [b]+%d[/b] mult." % (Run.cash / 4)
+			"tail": body += "\nNow: [b]+%d[/b] mult." % Run.tail_mult()
 			"mirror":
 				var i := Run.charms.find(entry)
 				body += "\nReflecting: [b]%s[/b]." % (Data.CHARMS[Run.charms[i - 1].id].name if i > 0 else "nothing")

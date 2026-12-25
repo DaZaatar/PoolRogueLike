@@ -114,5 +114,9 @@ func _initialize() -> void:
 	Input.parse_input_event(mv); await create_timer(0.1).timeout
 	await ev(mv.position, 1, false)
 	ck("dragging the little cue raises it", absf(t.angle_w.lift - 45) < 6, t.angle_w.lift)
+	# The keys move the dot in small steps, which must add up at any frame rate.
+	t.spin_w.set_spin(Vector2.ZERO)
+	for i in 60: t.spin_w.set_spin(t.spin_w.spin + Vector2(-1, 0) / 144.0 * 1.6)
+	ck("spin keys work at 144 fps", t.spin_w.spin.x < -0.6, t.spin_w.spin)
 	print("FAILS ", bad)
 	quit(bad)

@@ -61,7 +61,7 @@ func setup(d: Dictionary) -> void:
 	sim.setup(h.x, h.y, base_pocket)
 	if Run.has("bouncer"):
 		sim.rail_e = 0.9
-	sim.static_charm = Run.has("wire")
+	sim.static_charm = false      # Live Wire sleeps through the break
 	_build_layout(d.layout)
 	sim.add_ball(0, "plain", Vector2(-h.x * 0.55, 0))
 	_rack_balls(true)
@@ -235,6 +235,7 @@ func _rewind() -> void:
 	sim.balls.assign(prev.balls)
 	score = prev.score; strokes = prev.strokes; heat = prev.heat; organ = prev.organ
 	debt = prev.debt; breaking = prev.breaking; ball_in_hand = prev.hand
+	sim.static_charm = Run.has("wire") and not breaking
 	pockets_used = prev.pockets; potted_here = prev.potted; pardon_used = prev.pardon
 	boss_phase = prev.boss_phase
 	Run.souls = prev.souls
@@ -352,6 +353,7 @@ func finish_shot() -> Dictionary:
 	if not out.was_live and live() and phase != Phase.WON:
 		strokes = maxi(strokes, 4)
 	breaking = false
+	sim.static_charm = Run.has("wire")
 	double_active = false
 	foresight = false
 	sim.siren = false
@@ -554,8 +556,7 @@ func _score(objs: Array, out: Dictionary) -> void:
 		match id:
 			"moonshine": add = 4
 			"snakeoil": add = 2 if spun else 0
-			@warning_ignore("integer_division")
-			"tail": add = Run.cash / 4
+			"tail": add = Run.tail_mult()
 			"cat": add = int(Run.charm("cat").n)
 			"barrel": add = 3 if objs.size() >= 2 else 0
 			@warning_ignore("integer_division")

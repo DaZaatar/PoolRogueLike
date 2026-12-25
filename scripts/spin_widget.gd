@@ -30,13 +30,12 @@ func _gui_input(e: InputEvent) -> void:
 
 func _put(p: Vector2) -> void:
 	var v := (p - _center()) / 48.0
-	set_spin(Vector2(v.x, -v.y))
+	v = Vector2(v.x, -v.y)
+	set_spin(v if v.length() >= 0.08 else Vector2.ZERO)     # easy to drop on dead centre
 
 
 func set_spin(v: Vector2) -> void:
 	spin = v.limit_length(1.0)
-	if spin.length() < 0.08:
-		spin = Vector2.ZERO
 	queue_redraw()
 
 

@@ -70,6 +70,16 @@ func _initialize() -> void:
 		worst = maxi(worst, roll(s)[1])
 		for b in s.balls: if is_nan(b.pos.x) or b.z != 0.0 or (b.active and (absf(b.pos.x) > 13.7 or absf(b.pos.y) > 7.8)): nan = true
 	ok("80 wild shots all settle on the table", worst < 6000 and not nan, "longest %.1fs" % (worst / 120.0))
+	# charms that once ended tables on the break
+	var R := root.get_node("Run"); root.get_node("Save").enabled = false
+	R.start("house", 0, 1); R.add_charm("wire"); R.cash = 80
+	ok("Devil's Tail stops at +8", R.tail_mult() == 8); R.cash = 19; ok("and counts $4 at a time", R.tail_mult() == 4)
+	var tr: RefCounted = load("res://scripts/table_rules.gd").new()
+	tr.setup({"boss": "", "layout": "classic", "mod": "none", "reward": "charm"})
+	ok("Live Wire sleeps on the break", not tr.sim.static_charm)
+	tr.shoot(X, 0.5, Vector2.ZERO); roll(tr.sim); tr.finish_shot()
+	ok("and wakes after it", tr.sim.static_charm)
+	tr.use_hex("rewind"); ok("rewinding the break puts it back to sleep", tr.breaking and not tr.sim.static_charm)
 	var t0 := Time.get_ticks_usec()
 	s = table([Vector2(6, 0)])
 	for k in 50: s.probe(X.rotated(k * 0.01), 26.0, Vector2(0.5, 0), 40.0, 17.0)

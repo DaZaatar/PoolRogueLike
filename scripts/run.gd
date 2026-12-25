@@ -128,6 +128,12 @@ func sell_charm(i: int) -> void:
 	changed.emit()
 
 
+## Devil's Tail: capped, or a fat purse outweighs every other charm.
+func tail_mult() -> int:
+	@warning_ignore("integer_division")
+	return clampi(cash / 4, 0, 8)
+
+
 ## Order matters: Cracked Mirror copies whatever is on its left.
 func move_charm(from: int, to: int) -> void:
 	charms.insert(to, charms.pop_at(from))
